@@ -1,0 +1,9 @@
+.env
+.git
+.venv
+data/tasks.db
+data/inbox
+logs
+traces
+mlruns
+**/__pycache__
