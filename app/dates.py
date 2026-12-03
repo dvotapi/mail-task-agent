@@ -67,6 +67,48 @@ def _with_year(base: date, day: int, month: int, year: int | None) -> date | Non
         return None
 
 
+# английские фразы о сроке (письма от иностранных заказчиков)
+EN_WEEKDAYS = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6}
+EN_MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+             "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+EN_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ten": 10}
+
+
+def _english(t: str, base: date) -> list[date]:
+    found: list[date] = []
+    if re.search(r"\b(early|late|mid|sometime|around|approximately|or)\b", t):
+        return [base, base + timedelta(days=1)]  # размыто — вернём две даты, итог будет None
+    for m in re.finditer(r"\b(next )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", t):
+        found.append(_weekday(base, EN_WEEKDAYS[m[2]], next_week=bool(m[1])))
+    if re.search(r"\btomorrow\b", t):
+        found.append(base + timedelta(days=1))
+    elif re.search(r"\b(today|eod|end of (the )?day)\b", t):
+        found.append(base)
+    month_re = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+    for m in re.finditer(month_re + r" (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?", t):
+        d = _with_year(base, int(m[2]), EN_MONTHS[m[1]], int(m[3]) if m[3] else None)
+        if d:
+            found.append(d)
+    for m in re.finditer(r"\b(\d{1,2})(?:st|nd|rd|th)? (?:of )?" + month_re + r"(?: (\d{4}))?", t):
+        d = _with_year(base, int(m[1]), EN_MONTHS[m[2]], int(m[3]) if m[3] else None)
+        if d:
+            found.append(d)
+    for m in re.finditer(r"\b(?:within|in) (\d{1,2}|one|two|three|four|five|six|seven|ten) "
+                         r"(business |working |calendar )?(days?|weeks?)\b", t):
+        n = int(m[1]) if m[1].isdigit() else EN_NUM[m[1]]
+        if m[3].startswith("week"):
+            found.append(base + timedelta(weeks=n))
+        elif m[2] and m[2].strip() in ("business", "working"):
+            found.append(_add_workdays(base, n))
+        else:
+            found.append(base + timedelta(days=n))
+    if re.search(r"end of (the |this )?week", t):
+        found.append(base + timedelta(days=max(0, 4 - base.weekday())))
+    if re.search(r"end of (the |this )?month", t):
+        found.append(date(base.year, base.month, calendar.monthrange(base.year, base.month)[1]))
+    return found
+
+
 def resolve_due(text: str | None, base: date) -> date | None:
     """Дата по фразе срока относительно даты письма `base`. None — срока нет или неясен."""
     if not text:
@@ -126,6 +168,8 @@ def resolve_due(text: str | None, base: date) -> date | None:
         found.append(date(base.year, base.month, calendar.monthrange(base.year, base.month)[1]))
     if re.search(r"конц\w* (этого |текущего )?года", t):
         found.append(date(base.year, 12, 31))
+
+    found += _english(t, base)
 
     unique = sorted(set(found))
     if len(unique) != 1:  # ничего не нашли или несколько разных дат — неоднозначно

@@ -33,3 +33,23 @@ def test_resolves(text, base, expected):
                                   "до 10 или 12 декабря", "до 31 февраля", "когда будет возможность"])
 def test_unknown_or_ambiguous_is_none(text):
     assert resolve_due(text, WED) is None
+
+
+@pytest.mark.parametrize("text, base, expected", [
+    ("by Friday", WED, "2026-12-04"),
+    ("by next Friday", WED, "2026-12-11"),
+    ("tomorrow", WED, "2026-12-03"),
+    ("by December 11", WED, "2026-12-11"),
+    ("by Dec 11th", WED, "2026-12-11"),
+    ("by 15 January", WED, "2027-01-15"),
+    ("within 3 business days", date(2026, 12, 3), "2026-12-08"),
+    ("in two weeks", WED, "2026-12-16"),
+    ("by end of month", date(2026, 12, 1), "2026-12-31"),
+])
+def test_english(text, base, expected):
+    assert resolve_due(text, base).isoformat() == expected
+
+
+@pytest.mark.parametrize("text", ["early next week", "ASAP", "sometime next month", "Friday or Monday"])
+def test_english_vague_is_none(text):
+    assert resolve_due(text, WED) is None
