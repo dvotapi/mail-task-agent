@@ -17,7 +17,20 @@ from .tools import ToolContext, tool_schemas
 PROMPTS = {
     "v1": {"file": "v1.md", "date_mode": "model", "strict_ids": False, "wrap_email": False},
     "v2": {"file": "v2.md", "date_mode": "resolver", "strict_ids": True, "wrap_email": True},
+    # v3 = v2 + напоминание, если агент описал задачу текстом, но не вызвал инструмент
+    "v3": {"file": "v3.md", "date_mode": "resolver", "strict_ids": True, "wrap_email": True, "nudge": True},
 }
+
+NUDGE = ("Ты закончил ответ текстом, но не вызвал ни одного инструмента propose_*. "
+         "Описание задачи в тексте не сохраняется. Если в письме есть поручения пользователю — "
+         "вызови propose_create_task (или propose_update_task / propose_complete_task). "
+         "Если поручений нет — ответь одной строкой «Задач нет» и причиной.")
+NO_TASK_MARKERS = ("задач нет", "нет задач", "поручений нет", "нет поручений", "задач не", "ничего не предлага")
+
+
+def says_no_tasks(text: str) -> bool:
+    t = text.lower().replace("ё", "е")
+    return any(m in t for m in NO_TASK_MARKERS)
 
 
 @dataclass
@@ -43,6 +56,7 @@ class AgentResult:
     seconds: float = 0.0
     stopped_by_limit: bool = False
     tool_errors: int = 0
+    nudges: int = 0
     error: str | None = None
 
     @property
@@ -89,6 +103,7 @@ def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Setti
     res = AgentResult(request_id=uuid.uuid4().hex[:12], email_id=email.id,
                       version=settings.version_id(), proposals=ctx.proposals, answer="")
     start = time.perf_counter()
+    nudged = False
     try:
         for n in range(1, settings.max_steps + 1):
             reply = client.chat(messages, tools)
@@ -97,7 +112,14 @@ def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Setti
             msg = reply.message
             calls = msg.get("tool_calls") or []
             if not calls:
-                res.answer = (msg.get("content") or "").strip()
+                text = (msg.get("content") or "").strip()
+                if cfg.get("nudge") and not ctx.proposals and not nudged and not says_no_tasks(text):
+                    nudged = True  # обратная связь: один раз возвращаем агента к инструментам
+                    res.nudges += 1
+                    res.steps.append(Step(n, None, None, None, text=text))
+                    messages += [{"role": "assistant", "content": text}, {"role": "user", "content": NUDGE}]
+                    continue
+                res.answer = text
                 res.steps.append(Step(n, None, None, None, text=res.answer))
                 break
             messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})

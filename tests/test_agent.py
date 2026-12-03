@@ -76,3 +76,26 @@ def test_email_is_wrapped_as_data(settings, store):
     run_agent(e, store, client, settings)
     user_msg = client.calls[0][1]["content"]
     assert user_msg.count("</email>") == 1 and "<email>" in user_msg
+
+
+def test_nudge_when_task_only_described(settings, store, email):
+    settings.prompt_version = "v3"
+    client = ScriptedClient([
+        "Предлагаю создать задачу: подготовить смету до пятницы.",
+        [tool_call("propose_create_task", {"title": "Подготовить смету", "due_text": "до пятницы",
+                                           "source_quote": "подготовьте смету на взрывные работы"})],
+        "Готово.",
+    ])
+    res = run_agent(email, store, client, settings)
+    assert res.nudges == 1 and len(res.proposals) == 1
+
+
+def test_no_nudge_when_no_tasks(settings, store, email):
+    settings.prompt_version = "v3"
+    res = run_agent(email, store, ScriptedClient(["Задач нет: письмо информационное."]), settings)
+    assert res.nudges == 0 and res.proposals == []
+
+
+def test_v2_has_no_nudge(settings, store, email):
+    res = run_agent(email, store, ScriptedClient(["Предлагаю создать задачу: смета."]), settings)
+    assert res.nudges == 0 and res.proposals == []

@@ -49,11 +49,17 @@ class OpenAICompatClient:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         try:
             for attempt in range(5):
-                r = self._http.post(
-                    f"{self.s.llm_base_url.rstrip('/')}/chat/completions",
-                    json=body,
-                    headers={"Authorization": f"Bearer {self.s.llm_api_key}"},
-                )
+                try:
+                    r = self._http.post(
+                        f"{self.s.llm_base_url.rstrip('/')}/chat/completions",
+                        json=body,
+                        headers={"Authorization": f"Bearer {self.s.llm_api_key}"},
+                    )
+                except httpx.TransportError:  # обрыв соединения — тоже повторяем
+                    if attempt == 4:
+                        raise
+                    time.sleep(2 ** attempt)
+                    continue
                 if r.status_code not in (429, 500, 502, 503) or attempt == 4:
                     break
                 time.sleep(2 ** attempt)
