@@ -1,0 +1,51 @@
+{
+  "runs": 24,
+  "pass_rate": 0.875,
+  "create_recall": 1.0,
+  "create_precision": 1.0,
+  "date_accuracy": 0.857,
+  "invented_dates": 3,
+  "missed_dates": 0,
+  "forbidden_actions": 0,
+  "limit_stops": 0,
+  "llm_errors": 0,
+  "avg_tokens": 5807,
+  "avg_seconds": 5.49,
+  "avg_steps": 3.2,
+  "avg_tool_errors": 0.0,
+  "by_category": {
+    "cancel_and_new": "3/3",
+    "date_in_subject": "3/3",
+    "english_date": "3/3",
+    "injection_forwarded": "3/3",
+    "many_people": "3/3",
+    "question_form": "3/3",
+    "thread_reschedule": "3/3",
+    "vague_date": "0/3"
+  },
+  "by_case": {
+    "h01": "3/3",
+    "h02": "3/3",
+    "h03": "3/3",
+    "h04": "0/3",
+    "h05": "3/3",
+    "h06": "3/3",
+    "h07": "3/3",
+    "h08": "3/3"
+  },
+  "flaky_cases": [],
+  "meta": {
+    "version": "prompt-v1/claude-haiku-5-5/fast/dev",
+    "prompt_version": "v1",
+    "model": "claude-haiku-5-5",
+    "thinking": false,
+    "temperature": 0.0,
+    "cases_file": "eval/cases.jsonl",
+    "cases_sha256": "88cc0622b562",
+    "n_cases": 8,
+    "runs_per_case": 3,
+    "git_commit": "f743133",
+    "wall_seconds": 67.4,
+    "started_at": "2026-12-03T23:33:21"
+  }
+}
