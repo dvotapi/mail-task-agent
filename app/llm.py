@@ -7,6 +7,8 @@ ScriptedClient     — подменная модель для тестов и CI
 from __future__ import annotations
 
 import json
+import time
+import os
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -43,14 +45,18 @@ class OpenAICompatClient:
         }
         if tools:
             body["tools"] = tools
-        if not self.s.llm_thinking:
+        if not self.s.llm_thinking and os.environ.get("LLM_VLLM", "false") == "true":
             body["chat_template_kwargs"] = {"enable_thinking": False}
         try:
-            r = self._http.post(
-                f"{self.s.llm_base_url.rstrip('/')}/chat/completions",
-                json=body,
-                headers={"Authorization": f"Bearer {self.s.llm_api_key}"},
-            )
+            for attempt in range(5):
+                r = self._http.post(
+                    f"{self.s.llm_base_url.rstrip('/')}/chat/completions",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self.s.llm_api_key}"},
+                )
+                if r.status_code not in (429, 500, 502, 503) or attempt == 4:
+                    break
+                time.sleep(2 ** attempt)
             r.raise_for_status()
             data = r.json()
         except (httpx.HTTPError, ValueError) as e:
