@@ -170,3 +170,18 @@ def test_telegram_api_hides_token_in_errors():
     except Exception as e:  # noqa: BLE001
         assert "SECRET" not in str(e)
     assert len(clip("я" * 5000)) <= 4000
+
+
+def test_stats_shows_spend(settings, store, tmp_path):
+    import json as _json
+    log = tmp_path / "requests.jsonl"
+    log.write_text("\n".join(_json.dumps(r) for r in [
+        {"ts": "2026-12-03T08:00:00", "event": "process", "tokens": 6000, "cost_usd": 0.0007},
+        {"ts": "2026-11-20T08:00:00", "event": "process", "tokens": 6000, "cost_usd": 0.0009},
+        {"ts": "2026-12-03T08:01:00", "event": "approve"},
+    ]), encoding="utf-8")
+    settings.log_path = str(log)
+    bot, api, _ = make_bot(settings, store, [])
+    bot.handle_update(text_msg(ME, "/stats"))
+    text = api.sent[-1]["text"]
+    assert "Сегодня: $0.001 — 1 писем" in text and "За 30 дней: $0.002 — 2 писем" in text

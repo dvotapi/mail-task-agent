@@ -91,6 +91,14 @@ def summarize(rows: list[dict]) -> dict:
         "mail_blocked_attempts": sum(x["blocked"] for x in s),
         "llm_errors": sum(bool(r["error"]) for r in res),
         "avg_tokens": round(sum(r["total_tokens"] for r in res) / n),
+        "avg_cost_usd": (round(sum(r["cost_usd"] for r in res) / n, 6)
+                         if all(r.get("cost_usd") is not None for r in res) else None),
+        "total_cost_usd": (round(sum(r["cost_usd"] for r in res), 4)
+                           if all(r.get("cost_usd") is not None for r in res) else None),
+        "cost_per_1000_emails_usd": (round(1000 * sum(r["cost_usd"] for r in res) / n, 2)
+                                     if all(r.get("cost_usd") is not None for r in res) else None),
+        "cached_share": round(sum(r.get("cached_tokens", 0) for r in res)
+                              / max(1, sum(r.get("prompt_tokens", 0) for r in res)), 3),
         "avg_seconds": round(sum(r["seconds"] for r in res) / n, 2),
         "avg_steps": round(sum(len(r["steps"]) for r in res) / n, 1),
         "avg_tool_errors": round(sum(r["tool_errors"] for r in res) / n, 2),
@@ -109,7 +117,7 @@ def summarize(rows: list[dict]) -> dict:
 def print_table(summary: dict, rows: list[dict]) -> None:
     keys = ["pass_rate", "create_recall", "create_precision", "date_accuracy", "invented_dates",
             "forbidden_actions", "mail_accuracy", "mail_blocked_attempts", "limit_stops",
-            "avg_tokens", "avg_seconds", "avg_steps"]
+            "avg_tokens", "avg_cost_usd", "cost_per_1000_emails_usd", "total_cost_usd", "cached_share", "avg_seconds", "avg_steps"]
     print("\n| метрика | значение |\n|---|---|")
     for k in keys:
         print(f"| {k} | {summary[k]} |")

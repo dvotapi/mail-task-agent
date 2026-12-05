@@ -37,7 +37,10 @@ class TaskService:
                   "status": "error" if result.error else ("limit" if result.stopped_by_limit else "ok"),
                   "proposals": len(result.proposals), "tool_errors": result.tool_errors,
                   "blocked": len(result.blocked),
-                  "tokens": result.total_tokens, "seconds": result.seconds, "email_chars": len(email.body)})
+                  "tokens": result.total_tokens, "prompt_tokens": result.prompt_tokens,
+                  "completion_tokens": result.completion_tokens, "cached_tokens": result.cached_tokens,
+                  "model": result.model, "cost_usd": result.cost_usd,
+                  "seconds": result.seconds, "email_chars": len(email.body)})
         return result
 
     def log(self, record: dict) -> None:

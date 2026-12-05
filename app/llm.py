@@ -26,6 +26,7 @@ class LLMReply:
     message: dict[str, Any]           # {"role": "assistant", "content": ..., "tool_calls": [...]}
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached_tokens: int = 0            # из prompt_tokens — прочитано из кэша провайдера (дешевле)
 
 
 class LLMClient(Protocol):
@@ -76,6 +77,7 @@ class OpenAICompatClient:
             message=msg,
             prompt_tokens=int(usage.get("prompt_tokens", 0)),
             completion_tokens=int(usage.get("completion_tokens", 0)),
+            cached_tokens=int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0),
         )
 
 

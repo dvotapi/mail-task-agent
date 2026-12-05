@@ -1,0 +1,16 @@
+{
+  "_comment": "Цены OpenCode за 1 млн токенов, USD (консоль OpenCode, вкладка API, 03.12.2026). Обновлять вручную.",
+  "claude-haiku-5-5":    {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+  "claude-sonnet-5-5":   {"input": 2.00, "output": 10.00, "cache_read": 0.10},
+  "glm-5.3-flash":       {"input": 0.15, "output": 0.50, "cache_read": 0.03},
+  "glm-5.3":             {"input": 0.56, "output": 1.76, "cache_read": 0.104},
+  "deepseek-v4.1-flash": {"input": 0.12, "output": 0.48, "cache_read": 0.0024},
+  "deepseek-v4-pro":     {"input": 1.74, "output": 3.48, "cache_read": 0.145},
+  "gpt-6-luna":          {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+  "gpt-5.4-mini":        {"input": 0.75, "output": 4.50, "cache_read": 0.075},
+  "qwen3.8-flash":       {"input": 0.15, "output": 0.47, "cache_read": 0.016},
+  "kimi-k3":             {"input": 3.00, "output": 15.00, "cache_read": 0.30},
+  "kimi-k3.1-pro":       {"input": 2.00, "output": 10.00, "cache_read": 0.20},
+  "minimax-m3":          {"input": 0.30, "output": 1.20, "cache_read": 0.06},
+  "mistral-large-4":     {"input": 0.68, "output": 2.09, "cache_read": 0.07}
+}

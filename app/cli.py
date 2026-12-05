@@ -119,6 +119,8 @@ def main(argv: list[str] | None = None) -> None:
     de.add_argument("--anonymize", action="store_true", help="без тела писем, с маскировкой адресов и номеров")
     de.add_argument("--with-body", action="store_true", help="подтянуть текст писем (только локально)")
     de.add_argument("--out", default=None)
+    c = sub.add_parser("costs", help="расход на модель по журналу запросов")
+    c.add_argument("--days", type=int, default=30)
     args = ap.parse_args(argv)
 
     settings = Settings.from_env()
@@ -149,6 +151,13 @@ def main(argv: list[str] | None = None) -> None:
         run_mail(args, settings, service)
     elif args.cmd == "dataset":
         run_dataset(args, settings, service)
+    elif args.cmd == "costs":
+        from .costs import spend_from_log
+        for days in sorted({1, 7, args.days}):
+            sp = spend_from_log(settings.log_path, days)
+            per = f"  ${sp['per_email_usd']:.5f} за письмо" if sp["per_email_usd"] is not None else ""
+            unk = f"  (без цены: {sp['unknown_price']})" if sp["unknown_price"] else ""
+            print(f"за {days:>3} дн.: ${sp['cost_usd']:.4f}  писем {sp['emails']:>4}  токенов {sp['tokens']:>8}{per}{unk}")
     elif args.cmd == "plan":
         print(render_plan(build_plan(service.store, args.period, args.today)))
 

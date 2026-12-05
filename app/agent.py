@@ -57,6 +57,8 @@ class AgentResult:
     steps: list[Step] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached_tokens: int = 0
+    model: str = ""
     seconds: float = 0.0
     stopped_by_limit: bool = False
     tool_errors: int = 0
@@ -69,9 +71,15 @@ class AgentResult:
     def total_tokens(self) -> int:
         return self.prompt_tokens + self.completion_tokens
 
+    @property
+    def cost_usd(self) -> float | None:
+        from .costs import cost_usd
+        return cost_usd(self.model, self.prompt_tokens, self.completion_tokens, self.cached_tokens)
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["total_tokens"] = self.total_tokens
+        d["cost_usd"] = self.cost_usd
         return d
 
 
@@ -116,7 +124,8 @@ def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Setti
         {"role": "user", "content": email_message(email, settings, cfg["wrap_email"])},
     ]
     res = AgentResult(request_id=uuid.uuid4().hex[:12], email_id=email.id,
-                      version=settings.version_id(), proposals=ctx.proposals, answer="")
+                      version=settings.version_id(), proposals=ctx.proposals, answer="",
+                      model=settings.llm_model)
     start = time.perf_counter()
     nudged = False
     try:
@@ -124,6 +133,7 @@ def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Setti
             reply = client.chat(messages, tools)
             res.prompt_tokens += reply.prompt_tokens
             res.completion_tokens += reply.completion_tokens
+            res.cached_tokens += reply.cached_tokens
             msg = reply.message
             calls = msg.get("tool_calls") or []
             if not calls:

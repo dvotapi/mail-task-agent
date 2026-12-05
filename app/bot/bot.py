@@ -17,6 +17,7 @@ import time
 from datetime import date, datetime
 from typing import Callable
 
+from ..costs import spend_from_log
 from ..dataset import stats
 from ..labeling import (accept_agent_mail, correct, option_by_key, options, record_triage, reject_agent_mail,
                         split_proposals)
@@ -107,7 +108,8 @@ class MailBot:
             agree = f"{st['agreement']:.0%}" if st["agreement"] is not None else "—"
             errors = "\n".join(f"• {e['agent']} → правильно {e['truth']}: {e['count']}" for e in st["errors"])
             self.api.send(chat, f"Разобрано писем: {st['total']}\nРазмечено: {st['labeled_for_dataset']}\n"
-                                f"Согласие с агентом: {agree}\n" + (f"\nОшибки:\n{errors}" if errors else ""))
+                                f"Согласие с агентом: {agree}\n" + (f"\nОшибки:\n{errors}\n" if errors else "")
+                                + "\n" + self.spend_text())
         else:
             self.api.send(chat, "Не знаю такой команды. /help — список.")
 
@@ -243,6 +245,17 @@ class MailBot:
     @staticmethod
     def _without_mail(rows: list[list[dict]]) -> list[list[dict]]:
         return [r for r in rows if not any(b["callback_data"].startswith(MAIL_PREFIXES) for b in r)]
+
+    def spend_text(self) -> str:
+        log = self.service.settings.log_path
+        today = self.now().date()
+        lines = []
+        for days, label in ((1, "Сегодня"), (30, "За 30 дней")):
+            sp = spend_from_log(log, days, today)
+            per = f", ${sp['per_email_usd']:.4f} за письмо" if sp["per_email_usd"] is not None else ""
+            unk = f" (+{sp['unknown_price']} без цены)" if sp["unknown_price"] else ""
+            lines.append(f"{label}: ${sp['cost_usd']:.3f} — {sp['emails']} писем{per}{unk}")
+        return "Расход на модель:\n" + "\n".join(lines)
 
     def done(self, chat: int, task_id: int) -> None:
         task = self.store.get_task(task_id)
