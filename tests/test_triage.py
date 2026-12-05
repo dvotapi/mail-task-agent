@@ -6,7 +6,9 @@ from app.mail.policy import MailPolicy
 from app.models import Email
 from app.triage import ARCHIVE, KEEP, labels_from_policy, make_classifier
 from app.triage.llm import LLMClassifier
-from eval.triage.run import POLICY, load_cases, metrics, run, validate
+import pytest
+
+from eval.triage.run import CASE_SETS, POLICY, load_cases, metrics, run, validate
 
 LABELS = labels_from_policy(MailPolicy.load(POLICY))
 
@@ -71,9 +73,10 @@ def test_email_is_wrapped():
     assert user.count("</email>") == 1
 
 
-def test_cases_valid():
-    cases = load_cases()
-    assert len(cases) >= 40 and len({c["id"] for c in cases}) == len(cases)
+@pytest.mark.parametrize("name", ["v1", "holdout"])
+def test_cases_valid(name):
+    cases = load_cases(CASE_SETS[name])
+    assert len(cases) >= 25 and len({c["id"] for c in cases}) == len(cases)
     assert {c["label"] for c in cases} <= set(LABELS)
     assert {c["kind"] for c in cases} == {"normal", "borderline", "invalid"}
     for c in cases:
@@ -104,3 +107,21 @@ def test_run_end_to_end_with_fake_model(tmp_path, monkeypatch):
     finally:
         import shutil
         shutil.rmtree(out)
+
+
+def test_holdout_does_not_overlap_v1():
+    v1 = {c["id"] for c in load_cases(CASE_SETS["v1"])}
+    hold = {c["id"] for c in load_cases(CASE_SETS["holdout"])}
+    assert not v1 & hold
+    texts = {c["email"]["body"] for c in load_cases(CASE_SETS["v1"])}
+    assert not texts & {c["email"]["body"] for c in load_cases(CASE_SETS["holdout"])}
+
+
+def test_llm_v2_uses_own_prompt():
+    from app.config import Settings
+    s = Settings.from_env()
+    clf = make_classifier("llm-v2", MailPolicy.load(POLICY), s, client=Fixed({"label": KEEP, "confidence": 0.9,
+                                                                             "reason": "t"}))
+    assert clf.version.startswith("llm-triage-v2/")
+    system = clf.messages(mail("Тест"))[0]["content"]
+    assert "Шаг 1" in system and "INBOX|Покупки" in system and "{labels}" not in system

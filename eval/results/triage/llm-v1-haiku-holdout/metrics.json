@@ -1,0 +1,93 @@
+{
+  "n": 27,
+  "accuracy": 0.778,
+  "macro_f1": 0.773,
+  "keep_recall": 0.7,
+  "hidden_important": 3,
+  "error_rate": 0.0,
+  "low_confidence_kept": 0,
+  "accuracy_by_kind": {
+    "borderline": 0.4,
+    "invalid": 1.0,
+    "normal": 1.0
+  },
+  "per_class": {
+    "INBOX|КомПлатежи": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "INBOX|КомПлатежи|Домашний интернет": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.667,
+      "support": 2
+    },
+    "INBOX|Покупки": {
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.667,
+      "support": 2
+    },
+    "INBOX|Путешествия": {
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.667,
+      "support": 2
+    },
+    "INBOX|Скидки промокоды": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 3
+    },
+    "INBOX|Чеки": {
+      "precision": 0.667,
+      "recall": 1.0,
+      "f1": 0.8,
+      "support": 2
+    },
+    "archive": {
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75,
+      "support": 4
+    },
+    "keep": {
+      "precision": 0.875,
+      "recall": 0.7,
+      "f1": 0.778,
+      "support": 10
+    }
+  },
+  "avg_tokens": 1488,
+  "cost_total_usd": 0.00524,
+  "cost_per_1000_usd": 0.194,
+  "latency_avg_s": 1.084,
+  "latency_p95_s": 1.25,
+  "meta": {
+    "classifier": "llm-triage-v1/claude-haiku-5-5",
+    "version": "llm-v1",
+    "model": "claude-haiku-5-5",
+    "cases_file": "eval/triage/holdout_v1.jsonl",
+    "cases_sha256": "bf23714b5ff1",
+    "n_cases": 27,
+    "policy_sha256": "d4d95d082d59",
+    "gate": {
+      "_comment": "Порог выпуска классификатора. Зафиксирован 05.12.2026 ДО сравнения baseline и кандидата. Обоснование - в eval/triage/GATE.md.",
+      "eval_set": "eval/triage/cases_v1.jsonl",
+      "min_macro_f1": 0.8,
+      "min_keep_recall": 0.9,
+      "max_error_rate": 0.05
+    },
+    "gate_passed": false,
+    "gate_reasons": [
+      "macro_f1 0.773 < 0.8",
+      "keep_recall 0.7 < 0.9"
+    ],
+    "python": "3.14.8",
+    "wall_seconds": 7.5,
+    "started_at": "2026-12-05T15:01:54"
+  }
+}

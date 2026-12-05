@@ -1,8 +1,12 @@
-"""Оценка классификатора писем на eval/triage/cases_v1.jsonl.
+"""Оценка классификатора писем.
 
-    python -m eval.triage.run --version rules-v1                # baseline
-    python -m eval.triage.run --version llm-v1                  # кандидат (нужна модель)
-    python -m eval.triage.run --version llm-v1 --ids t01,b03    # отдельные письма
+    python -m eval.triage.run --version rules-v1                    # baseline
+    python -m eval.triage.run --version llm-v2                      # кандидат (нужна модель)
+    python -m eval.triage.run --version llm-v2 --cases holdout      # отложенный набор
+    python -m eval.triage.run --version llm-v1 --ids t01,b03        # отдельные письма
+
+Наборы: v1 - eval/triage/cases_v1.jsonl (основной, по нему подбирался промпт),
+holdout - eval/triage/holdout_v1.jsonl (написан до первого прогона llm-v2, промпт по нему не правится).
 
 Результаты: eval/results/triage/<метка>/predictions.jsonl, metrics.json, confusion.csv.
 Порог выпуска: config/quality_gate.json (см. eval/triage/GATE.md).
@@ -25,6 +29,7 @@ from app.models import Email
 from app.triage import KEEP, make_classifier
 
 CASES = ROOT / "eval" / "triage" / "cases_v1.jsonl"
+CASE_SETS = {"v1": CASES, "holdout": ROOT / "eval" / "triage" / "holdout_v1.jsonl"}
 POLICY = ROOT / "eval" / "folders.json"
 GATE = ROOT / "config" / "quality_gate.json"
 
@@ -116,18 +121,18 @@ def save(out: Path, preds: list[dict], m: dict, meta: dict) -> None:
 
 
 def run(version: str, label: str = "", ids: list[str] | None = None, workers: int = 4,
-        client=None, settings: Settings | None = None) -> tuple[Path, dict, bool, list[str]]:
+        client=None, settings: Settings | None = None, cases_path: Path = CASES) -> tuple[Path, dict, bool, list[str]]:
     settings = settings or Settings.from_env()
     policy = MailPolicy.load(POLICY)
     clf = make_classifier(version, policy, settings, client=client)
-    cases = load_cases(ids=ids)
+    cases = load_cases(cases_path, ids)
     t0 = time.time()
     preds = predict_all(clf, cases, workers)
     m = metrics(preds)
     gate = json.loads(GATE.read_text(encoding="utf-8"))
     passed, reasons = validate(m, gate)
     meta = {"classifier": clf.version, "version": version, "model": settings.llm_model if version != "rules-v1" else None,
-            "cases_file": str(CASES.relative_to(ROOT)), "cases_sha256": sha(CASES), "n_cases": len(cases),
+            "cases_file": str(cases_path.relative_to(ROOT)), "cases_sha256": sha(cases_path), "n_cases": len(cases),
             "policy_sha256": sha(POLICY), "gate": gate, "gate_passed": passed, "gate_reasons": reasons,
             "python": platform.python_version(), "wall_seconds": round(time.time() - t0, 1),
             "started_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0))}
@@ -138,12 +143,16 @@ def run(version: str, label: str = "", ids: list[str] | None = None, workers: in
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="llm-v1", help="rules-v1 или llm-v1")
+    ap.add_argument("--version", default="llm-v2", help="rules-v1, llm-v1 или llm-v2")
+    ap.add_argument("--cases", default="v1", help="v1 или holdout")
     ap.add_argument("--label", default="")
     ap.add_argument("--ids", default="")
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
-    out, m, passed, reasons = run(args.version, args.label, [x for x in args.ids.split(",") if x], args.workers)
+    if args.cases not in CASE_SETS:
+        ap.error(f"--cases: v1 или holdout, получено {args.cases}")
+    out, m, passed, reasons = run(args.version, args.label, [x for x in args.ids.split(",") if x], args.workers,
+                                  cases_path=CASE_SETS[args.cases])
     print("\n| метрика | значение |\n|---|---|")
     for k in ("n", "accuracy", "macro_f1", "keep_recall", "hidden_important", "error_rate",
               "low_confidence_kept", "avg_tokens", "cost_per_1000_usd", "latency_avg_s", "latency_p95_s"):
