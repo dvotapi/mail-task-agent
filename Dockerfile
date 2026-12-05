@@ -11,6 +11,9 @@ COPY prompts ./prompts
 COPY config ./config
 COPY eval ./eval
 
+# права на чтение кода не зависят от прав файлов на машине, где собирают образ
+RUN chmod -R a+rX /app
+
 # агент работает от непривилегированного пользователя и пишет только в /app/data и /app/logs
 RUN useradd --create-home --uid 1000 agent && mkdir -p data logs traces && chown -R agent data logs traces
 USER agent
