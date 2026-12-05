@@ -13,13 +13,13 @@ from .config import Settings
 from .llm import OpenAICompatClient
 from .models import Email
 from .planner import build_plan
-from .service import TaskService
+from .service import TaskService, policy_for
 
 
 def create_app(service: TaskService | None = None) -> FastAPI:
     if service is None:
         settings = Settings.from_env()
-        service = TaskService(settings, OpenAICompatClient(settings))
+        service = TaskService(settings, OpenAICompatClient(settings), policy=policy_for(settings))
     app = FastAPI(title="Mail task agent", version=service.settings.version_id())
     app.state.service = service
 

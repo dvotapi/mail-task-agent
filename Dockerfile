@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY prompts ./prompts
+COPY config ./config
 COPY eval ./eval
 
 # агент работает от непривилегированного пользователя и пишет только в /app/data и /app/logs

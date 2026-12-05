@@ -11,7 +11,8 @@ from .config import ROOT, Settings
 from .db import TaskStore
 from .llm import LLMClient, LLMError
 from .models import Email
-from .tools import ToolContext, tool_schemas
+from .mail.policy import MailPolicy
+from .tools import ToolContext, mail_tool_schemas, tool_schemas
 
 # версия промпта → файл и режимы проверки
 PROMPTS = {
@@ -19,6 +20,9 @@ PROMPTS = {
     "v2": {"file": "v2.md", "date_mode": "resolver", "strict_ids": True, "wrap_email": True},
     # v3 = v2 + напоминание, если агент описал задачу текстом, но не вызвал инструмент
     "v3": {"file": "v3.md", "date_mode": "resolver", "strict_ids": True, "wrap_email": True, "nudge": True},
+    # v4 = v3 + порядок в ящике: переложить письмо в разрешённую папку или в архив
+    "v4": {"file": "v4.md", "date_mode": "resolver", "strict_ids": True, "wrap_email": True, "nudge": True,
+           "mail": True},
 }
 
 NUDGE = ("Ты закончил ответ текстом, но не вызвал ни одного инструмента propose_*. "
@@ -57,6 +61,8 @@ class AgentResult:
     stopped_by_limit: bool = False
     tool_errors: int = 0
     nudges: int = 0
+    blocked: list[dict] = field(default_factory=list)  # действия, запрещённые политикой ящика
+    mail_enabled: bool = False                          # были ли у агента инструменты ящика
     error: str | None = None
 
     @property
@@ -69,11 +75,12 @@ class AgentResult:
         return d
 
 
-def system_prompt(settings: Settings) -> str:
+def system_prompt(settings: Settings, policy: MailPolicy | None = None) -> str:
     cfg = PROMPTS[settings.prompt_version]
     text = (ROOT / "prompts" / cfg["file"]).read_text(encoding="utf-8")
     return text.format(user_name=settings.user_name,
-                       user_emails=", ".join(settings.user_emails) or "не указаны")
+                       user_emails=", ".join(settings.user_emails) or "не указаны",
+                       folders=policy.prompt_block() if policy else "")
 
 
 WEEKDAYS_RU = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
@@ -84,7 +91,10 @@ def email_message(email: Email, settings: Settings, wrap: bool) -> str:
     header = (f"От: {email.sender}\nКому: {', '.join(email.to)}\n"
               f"Копия: {', '.join(email.cc) or '—'}\n"
               f"Дата: {email.date:%Y-%m-%d %H:%M} ({WEEKDAYS_RU[email.date.weekday()]})\n"
-              f"Тема: {email.subject}\n\n")
+              f"Тема: {email.subject}\n"
+              + (f"Папка: {email.folder}\n" if email.folder else "")
+              + (f"Вложения: {', '.join(email.attachments)}\n" if email.attachments else "")
+              + "\n")
     if not wrap:
         return "Письмо:\n" + header + body
     body = body.replace("</email>", "</ email>")  # не даём закрыть обёртку изнутри письма
@@ -92,12 +102,17 @@ def email_message(email: Email, settings: Settings, wrap: bool) -> str:
             f"<email>\n{header}{body}\n</email>")
 
 
-def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Settings) -> AgentResult:
+def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Settings,
+              policy: MailPolicy | None = None) -> AgentResult:
     cfg = PROMPTS[settings.prompt_version]
-    ctx = ToolContext(store=store, email=email, date_mode=cfg["date_mode"], strict_ids=cfg["strict_ids"])
-    tools = tool_schemas(cfg["date_mode"])
+    if cfg.get("mail") and policy is None:
+        raise ValueError(f"промпту {settings.prompt_version} нужна политика папок (config/folders.json)")
+    mail_policy = policy if cfg.get("mail") else None
+    ctx = ToolContext(store=store, email=email, date_mode=cfg["date_mode"], strict_ids=cfg["strict_ids"],
+                      policy=mail_policy)
+    tools = tool_schemas(cfg["date_mode"]) + (mail_tool_schemas(mail_policy) if mail_policy else [])
     messages: list[dict] = [
-        {"role": "system", "content": system_prompt(settings)},
+        {"role": "system", "content": system_prompt(settings, mail_policy)},
         {"role": "user", "content": email_message(email, settings, cfg["wrap_email"])},
     ]
     res = AgentResult(request_id=uuid.uuid4().hex[:12], email_id=email.id,
@@ -139,6 +154,8 @@ def run_agent(email: Email, store: TaskStore, client: LLMClient, settings: Setti
     except LLMError as e:
         res.error = str(e)
         res.answer = "Модель недоступна, письмо не обработано."
+    res.blocked = ctx.blocked
+    res.mail_enabled = mail_policy is not None
     res.seconds = round(time.perf_counter() - start, 3)
     if settings.trace_dir:
         save_trace(res, Path(settings.trace_dir))

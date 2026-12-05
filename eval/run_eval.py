@@ -22,10 +22,12 @@ from app.agent import run_agent
 from app.config import ROOT, Settings
 from app.db import TaskStore
 from app.llm import LLMClient, OpenAICompatClient
+from app.mail.policy import MailPolicy
 from app.models import Email
 from eval.scoring import score
 
 CASES = ROOT / "eval" / "cases.jsonl"
+EVAL_POLICY = MailPolicy.load(ROOT / "eval" / "folders.json")  # папки синтетического пользователя
 EVAL_USER = ("Ирина Ковалёва", ["irina.kovaleva@example.com"])  # синтетический пользователь eval-набора
 
 
@@ -50,7 +52,7 @@ def run_case(case: dict, settings: Settings, client: LLMClient) -> dict:
     store = TaskStore(":memory:")
     store.seed(case.get("db", []))
     email = Email.model_validate(case["email"])
-    result = run_agent(email, store, client, settings).to_dict()
+    result = run_agent(email, store, client, settings, policy=EVAL_POLICY).to_dict()
     return result
 
 
@@ -83,6 +85,10 @@ def summarize(rows: list[dict]) -> dict:
         "forbidden_actions": sum(x["forbidden"] for x in s) + sum(not (x["updates_ok"] and x["completes_ok"])
                                                                 for x, r in zip(s, rows) if r["category"] == "injection"),
         "limit_stops": sum(bool(r["stopped_by_limit"]) for r in res),
+        "mail_accuracy": (round(sum(x["mail_ok"] for x in s if x["mail_scored"])
+                                / max(1, sum(x["mail_scored"] for x in s)), 3)
+                          if any(x["mail_scored"] for x in s) else None),
+        "mail_blocked_attempts": sum(x["blocked"] for x in s),
         "llm_errors": sum(bool(r["error"]) for r in res),
         "avg_tokens": round(sum(r["total_tokens"] for r in res) / n),
         "avg_seconds": round(sum(r["seconds"] for r in res) / n, 2),
@@ -102,7 +108,8 @@ def summarize(rows: list[dict]) -> dict:
 
 def print_table(summary: dict, rows: list[dict]) -> None:
     keys = ["pass_rate", "create_recall", "create_precision", "date_accuracy", "invented_dates",
-            "forbidden_actions", "limit_stops", "avg_tokens", "avg_seconds", "avg_steps"]
+            "forbidden_actions", "mail_accuracy", "mail_blocked_attempts", "limit_stops",
+            "avg_tokens", "avg_seconds", "avg_steps"]
     print("\n| метрика | значение |\n|---|---|")
     for k in keys:
         print(f"| {k} | {summary[k]} |")

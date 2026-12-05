@@ -33,6 +33,50 @@ CREATE TABLE IF NOT EXISTS pending_actions (
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS processed_emails (
+    message_id TEXT NOT NULL,
+    account_id TEXT NOT NULL DEFAULT '',
+    request_id TEXT,
+    processed_at TEXT NOT NULL,
+    PRIMARY KEY (message_id, account_id)
+);
+CREATE TABLE IF NOT EXISTS triage_log (
+    id INTEGER PRIMARY KEY,
+    message_id TEXT NOT NULL,
+    account_id TEXT NOT NULL DEFAULT '',
+    sender TEXT,
+    subject TEXT,
+    email_date TEXT,
+    has_attachments INTEGER NOT NULL DEFAULT 0,
+    source_folder TEXT,
+    agent_action TEXT NOT NULL,     -- move / archive / none
+    agent_folder TEXT,
+    agent_reason TEXT,
+    tasks_proposed INTEGER NOT NULL DEFAULT 0,
+    version TEXT,
+    request_id TEXT,
+    human_action TEXT,              -- правильный ответ по мнению человека; NULL — не размечено
+    human_folder TEXT,
+    decision TEXT NOT NULL DEFAULT 'unlabeled'
+        CHECK (decision IN ('unlabeled', 'agree', 'reject', 'correct', 'undone')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mail_actions (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('move', 'archive')),
+    account_id TEXT,
+    message_id TEXT NOT NULL,      -- ID письма у провайдера
+    subject TEXT,
+    to_folder TEXT,                -- куда (для archive — NULL, папку определяет провайдер)
+    from_folder TEXT,              -- откуда: заполняется при выполнении, нужно для отмены
+    reason TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'rejected', 'done', 'failed', 'undone')),
+    error TEXT,
+    created_at TEXT NOT NULL,
+    executed_at TEXT
+);
 """
 
 TASK_FIELDS = ("title", "due_date", "due_text", "source_quote")
@@ -140,6 +184,81 @@ class TaskStore:
         self.conn.commit()
         if cur.rowcount == 0:
             raise KeyError(f"нет ожидающего предложения {action_id}")
+
+    # ---------- какие письма уже разобраны ----------
+    def is_processed(self, message_id: str, account_id: str = "") -> bool:
+        return self.conn.execute("SELECT 1 FROM processed_emails WHERE message_id = ? AND account_id = ?",
+                                 (message_id, account_id)).fetchone() is not None
+
+    def mark_processed(self, message_id: str, account_id: str = "", request_id: str | None = None) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO processed_emails VALUES (?, ?, ?, ?)",
+                          (message_id, account_id, request_id, _now()))
+        self.conn.commit()
+
+    # ---------- журнал разметки: решение агента и решение человека ----------
+    def log_triage(self, *, message_id: str, account_id: str, sender: str, subject: str, email_date: str,
+                   has_attachments: bool, source_folder: str, agent_action: str, agent_folder: str | None,
+                   agent_reason: str, tasks_proposed: int, version: str, request_id: str) -> int:
+        now = _now()
+        cur = self.conn.execute(
+            "INSERT INTO triage_log (message_id, account_id, sender, subject, email_date, has_attachments, "
+            "source_folder, agent_action, agent_folder, agent_reason, tasks_proposed, version, request_id, "
+            "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (message_id, account_id, sender, subject, email_date, int(has_attachments), source_folder,
+             agent_action, agent_folder, agent_reason, tasks_proposed, version, request_id, now, now),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def label_triage(self, log_id: int, decision: str, human_action: str | None = None,
+                     human_folder: str | None = None) -> None:
+        self.conn.execute(
+            "UPDATE triage_log SET decision = ?, human_action = ?, human_folder = ?, updated_at = ? WHERE id = ?",
+            (decision, human_action, human_folder, _now(), log_id))
+        self.conn.commit()
+
+    def mark_undone(self, message_id: str) -> None:
+        """Отмена действия — сигнал, что агент ошибся (правильный ответ неизвестен)."""
+        row = self.conn.execute("SELECT id FROM triage_log WHERE message_id = ? ORDER BY id DESC LIMIT 1",
+                                (message_id,)).fetchone()
+        if row:
+            self.label_triage(row["id"], "undone")
+
+    def triage_rows(self, decision: str | None = None) -> list[dict]:
+        sql, args = "SELECT * FROM triage_log", []
+        if decision:
+            sql += " WHERE decision = ?"
+            args.append(decision)
+        return [dict(r) for r in self.conn.execute(sql + " ORDER BY id", args)]
+
+    # ---------- действия с почтовым ящиком ----------
+    def propose_mail(self, kind: str, account_id: str | None, message_id: str, subject: str,
+                     to_folder: str | None, reason: str) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO mail_actions (kind, account_id, message_id, subject, to_folder, reason, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (kind, account_id, message_id, subject, to_folder, reason, _now()),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def get_mail_action(self, action_id: int) -> dict | None:
+        row = self.conn.execute("SELECT * FROM mail_actions WHERE id = ?", (action_id,)).fetchone()
+        return dict(row) if row else None
+
+    def mail_actions(self, status: str | None = "pending") -> list[dict]:
+        sql, args = "SELECT * FROM mail_actions", []
+        if status:
+            sql += " WHERE status = ?"
+            args.append(status)
+        return [dict(r) for r in self.conn.execute(sql + " ORDER BY id", args)]
+
+    def update_mail_action(self, action_id: int, **fields: Any) -> None:
+        allowed = {"status", "from_folder", "error", "executed_at"}
+        fields = {k: v for k, v in fields.items() if k in allowed}
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        self.conn.execute(f"UPDATE mail_actions SET {sets} WHERE id = ?", (*fields.values(), action_id))
+        self.conn.commit()
 
     # ---------- для eval и тестов ----------
     def seed(self, tasks: list[dict[str, Any]]) -> None:

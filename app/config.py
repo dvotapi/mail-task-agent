@@ -48,6 +48,12 @@ class Settings:
     # пользователь, чьи задачи собираем
     user_name: str = "Пользователь"
     user_emails: list[str] = field(default_factory=list)
+    # почта через Fluxmail (https://fluxmail.ai): два ключа с минимальными правами
+    fluxmail_api_url: str = "http://localhost:8977/api/v1"
+    fluxmail_account_id: str = ""
+    fluxmail_read_key: str = ""         # профиль read-only: сборщик почты
+    fluxmail_organize_key: str = ""     # mail.read + mail.organize: только исполнитель после подтверждения
+    mail_policy_path: str = str(ROOT / "config" / "folders.json")
     # хранилище и журналы
     db_path: str = str(ROOT / "data" / "tasks.db")
     trace_dir: str = ""                 # пусто — трейсы не пишем
@@ -69,6 +75,11 @@ class Settings:
         s.max_email_chars = int(e.get("MAX_EMAIL_CHARS", s.max_email_chars))
         s.user_name = e.get("USER_NAME", s.user_name)
         s.user_emails = [x.strip().lower() for x in e.get("USER_EMAILS", "").split(",") if x.strip()]
+        s.fluxmail_api_url = e.get("FLUXMAIL_API_URL", s.fluxmail_api_url)
+        s.fluxmail_account_id = e.get("FLUXMAIL_ACCOUNT_ID", s.fluxmail_account_id)
+        s.fluxmail_read_key = e.get("FLUXMAIL_READ_KEY", s.fluxmail_read_key)
+        s.fluxmail_organize_key = e.get("FLUXMAIL_ORGANIZE_KEY", s.fluxmail_organize_key)
+        s.mail_policy_path = _abs(e.get("MAIL_POLICY", s.mail_policy_path))
         s.db_path = _abs(e.get("DB_PATH", s.db_path))
         s.trace_dir = _abs(e.get("TRACE_DIR", s.trace_dir))
         s.log_path = _abs(e.get("LOG_PATH", s.log_path))

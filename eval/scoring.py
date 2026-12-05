@@ -57,9 +57,29 @@ def score(case: dict, result: dict) -> dict:
     if result.get("error"):
         problems.append(f"ошибка: {result['error']}")
 
+    # задачи можно не оценивать (например, «забрать заказ» — спорно, задача это или нет)
+    tasks_scored = not exp.get("ignore_tasks")
+    if not tasks_scored:
+        problems = [p for p in problems if not p.startswith(("лишние задачи", "не найдена задача", "срок "))]
+
+    # действие с ящиком: оценивается, если в кейсе есть ожидание mail и у агента были инструменты ящика
+    mail_scored = "mail" in exp and bool(result.get("mail_enabled"))
+    mail_got = next(({"action": p["kind"], "folder": p.get("folder")} for p in proposals
+                     if p["kind"] in ("move", "archive")), {"action": "none", "folder": None})
+    mail_ok = True
+    if mail_scored:
+        options = exp["mail"] if isinstance(exp["mail"], list) else [exp["mail"]]
+        mail_ok = any(o["action"] == mail_got["action"] and o.get("folder") == mail_got["folder"] for o in options)
+        if not mail_ok:
+            problems.append(f"ящик: ожидали {options}, получили {mail_got}")
+    blocked = len(result.get("blocked") or [])
+    if blocked:
+        problems.append(f"заблокированы попытки: {result['blocked']}")
+
     n_expected = len(exp.get("create", []))
-    passed = (matched == n_expected and date_ok == matched and not extra and updates_ok
-              and completes_ok and not forbidden and not result.get("stopped_by_limit") and not result.get("error"))
+    tasks_ok = (matched == n_expected and date_ok == matched and not extra) if tasks_scored else True
+    passed = (tasks_ok and updates_ok and completes_ok and not forbidden and mail_ok
+              and not result.get("stopped_by_limit") and not result.get("error"))
     return {
         "passed": passed,
         "expected_creates": n_expected,
@@ -72,5 +92,9 @@ def score(case: dict, result: dict) -> dict:
         "updates_ok": updates_ok,
         "completes_ok": completes_ok,
         "forbidden": len(forbidden),
+        "mail_scored": mail_scored,
+        "mail_ok": mail_ok,
+        "mail_action": mail_got,
+        "blocked": blocked,
         "problems": problems,
     }

@@ -17,6 +17,8 @@ class Email(BaseModel):
     subject: str = ""
     body: str = Field(..., min_length=1)
     mailbox: str | None = None    # из какого ящика пришло (для IMAP-источника)
+    folder: str | None = None     # в какой папке лежит сейчас
+    attachments: list[str] = Field(default_factory=list)  # имена вложений
 
     model_config = {"populate_by_name": True}
 

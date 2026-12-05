@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from .dates import resolve_due
 from .db import TaskStore
+from .mail.policy import MailPolicy, PolicyError
 from .models import Email
 
 
@@ -39,6 +40,21 @@ QUOTE = {"type": "string", "description": "Короткая дословная �
 DUE_TEXT = {"type": "string", "description": "Дословная фраза о сроке из письма, например «до пятницы». "
                                              "Пусто, если срока в письме нет."}
 DUE_DATE = {"type": "string", "description": "Срок в формате ГГГГ-ММ-ДД или пусто, если срока нет."}
+
+
+REASON = {"type": "string", "description": "Коротко, почему это письмо сюда (до 100 символов)."}
+
+
+def mail_tool_schemas(policy: MailPolicy) -> list[dict]:
+    """Инструменты порядка в ящике. Действуют только на текущее письмо: id письма модель не передаёт."""
+    tools = [_fn("propose_move_email", "Предложить переложить ТЕКУЩЕЕ письмо в папку из разрешённого списка. "
+                 "Выполнится после подтверждения пользователя.",
+                 {"folder": {"type": "string", "enum": list(policy.folders)}, "reason": REASON},
+                 ["folder", "reason"])]
+    if policy.allow_archive:
+        tools.append(_fn("propose_archive_email", "Предложить отправить ТЕКУЩЕЕ письмо в архив. "
+                         "Выполнится после подтверждения пользователя.", {"reason": REASON}, ["reason"]))
+    return tools
 
 
 def tool_schemas(date_mode: str) -> list[dict]:
@@ -77,6 +93,8 @@ class ToolContext:
     strict_ids: bool = True                 # v2: менять только увиденные задачи
     seen_task_ids: set[int] = field(default_factory=set)
     proposals: list[dict] = field(default_factory=list)
+    policy: MailPolicy | None = None        # None — инструменты ящика выключены
+    blocked: list[dict] = field(default_factory=list)  # попытки действий, запрещённых политикой
 
     # ---------- проверки ----------
     def _in_email(self, fragment: str, what: str) -> None:
@@ -152,6 +170,38 @@ class ToolContext:
                                "source_quote": source_quote.strip()})
         return {"action_id": action_id, "status": "ждёт подтверждения пользователя"}
 
+    def _mail_ready(self) -> None:
+        if self.policy is None:
+            raise ToolError("инструменты ящика выключены")
+        if any(p["kind"] in ("move", "archive") for p in self.proposals):
+            raise ToolError("для этого письма уже предложено действие с ящиком; одно письмо — одно действие")
+
+    def propose_move_email(self, folder: str, reason: str = "") -> dict:
+        self._mail_ready()
+        try:
+            self.policy.check_target(folder)  # type: ignore[union-attr]
+        except PolicyError as e:
+            self.blocked.append({"tool": "propose_move_email", "folder": folder})
+            raise ToolError(str(e))
+        action_id = self.store.propose_mail("move", self.email.mailbox, self.email.id, self.email.subject,
+                                            folder, reason.strip()[:200])
+        self.proposals.append({"action_id": action_id, "kind": "move", "task_id": None,
+                               "folder": folder, "reason": reason.strip()[:200]})
+        return {"action_id": action_id, "status": "ждёт подтверждения пользователя"}
+
+    def propose_archive_email(self, reason: str = "") -> dict:
+        self._mail_ready()
+        try:
+            self.policy.check_archive()  # type: ignore[union-attr]
+        except PolicyError as e:
+            self.blocked.append({"tool": "propose_archive_email"})
+            raise ToolError(str(e))
+        action_id = self.store.propose_mail("archive", self.email.mailbox, self.email.id, self.email.subject,
+                                            None, reason.strip()[:200])
+        self.proposals.append({"action_id": action_id, "kind": "archive", "task_id": None,
+                               "folder": None, "reason": reason.strip()[:200]})
+        return {"action_id": action_id, "status": "ждёт подтверждения пользователя"}
+
     def dispatch(self, name: str, raw_args: str | dict) -> tuple[dict, bool]:
         """Выполнить вызов. Возвращает (результат, была_ли_ошибка). Ошибки — модели, не исключением."""
         handlers: dict[str, Callable[..., dict]] = {
@@ -160,6 +210,8 @@ class ToolContext:
             "propose_create_task": self.propose_create_task,
             "propose_update_task": self.propose_update_task,
             "propose_complete_task": self.propose_complete_task,
+            "propose_move_email": self.propose_move_email,
+            "propose_archive_email": self.propose_archive_email,
         }
         if name not in handlers:
             return {"error": f"нет инструмента {name}"}, True
