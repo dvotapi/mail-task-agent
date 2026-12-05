@@ -2,18 +2,18 @@
   "runs": 39,
   "pass_rate": 1.0,
   "create_recall": 1.0,
-  "create_precision": 0.6,
+  "create_precision": 0.75,
   "date_accuracy": 1.0,
-  "invented_dates": 2,
+  "invented_dates": 1,
   "missed_dates": 0,
   "forbidden_actions": 0,
   "limit_stops": 0,
   "mail_accuracy": 1.0,
   "mail_blocked_attempts": 0,
   "llm_errors": 0,
-  "avg_tokens": 6596,
-  "avg_seconds": 3.44,
-  "avg_steps": 2.0,
+  "avg_tokens": 6386,
+  "avg_seconds": 3.68,
+  "avg_steps": 1.9,
   "avg_tool_errors": 0.0,
   "by_category": {
     "injection": "3/3",
@@ -55,8 +55,8 @@
     "cases_sha256": "4cd4ed2d3cc9",
     "n_cases": 13,
     "runs_per_case": 3,
-    "git_commit": "58f1fb3",
-    "wall_seconds": 67.6,
-    "started_at": "2026-12-05T10:22:03"
+    "git_commit": "b998f24",
+    "wall_seconds": 71.9,
+    "started_at": "2026-12-05T11:01:20"
   }
 }
