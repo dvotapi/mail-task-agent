@@ -78,6 +78,9 @@ def score(case: dict, result: dict) -> dict:
 
     n_expected = len(exp.get("create", []))
     tasks_ok = (matched == n_expected and date_ok == matched and not extra) if tasks_scored else True
+    if not tasks_scored:  # задачи в этом кейсе не оцениваем — и в сводные метрики они не попадают
+        n_expected = matched = date_ok = invented_dates = missed_dates = 0
+        extra, creates = [], []
     passed = (tasks_ok and updates_ok and completes_ok and not forbidden and mail_ok
               and not result.get("stopped_by_limit") and not result.get("error"))
     return {

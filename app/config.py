@@ -54,6 +54,12 @@ class Settings:
     fluxmail_read_key: str = ""         # профиль read-only: сборщик почты
     fluxmail_organize_key: str = ""     # mail.read + mail.organize: только исполнитель после подтверждения
     mail_policy_path: str = str(ROOT / "config" / "folders.json")
+    # Telegram-бот
+    telegram_bot_token: str = ""
+    telegram_allowed_user_id: int = 0   # бот отвечает только этому пользователю
+    bot_triage_every_min: int = 0       # разбирать почту каждые N минут; 0 — только по команде /triage
+    bot_triage_batch: int = 10          # сколько новых писем за один разбор
+    bot_digest_time: str = ""           # «08:00» — каждое утро присылать план на день; пусто — не присылать
     # хранилище и журналы
     db_path: str = str(ROOT / "data" / "tasks.db")
     trace_dir: str = ""                 # пусто — трейсы не пишем
@@ -80,6 +86,11 @@ class Settings:
         s.fluxmail_read_key = e.get("FLUXMAIL_READ_KEY", s.fluxmail_read_key)
         s.fluxmail_organize_key = e.get("FLUXMAIL_ORGANIZE_KEY", s.fluxmail_organize_key)
         s.mail_policy_path = _abs(e.get("MAIL_POLICY", s.mail_policy_path))
+        s.telegram_bot_token = e.get("TELEGRAM_BOT_TOKEN", s.telegram_bot_token)
+        s.telegram_allowed_user_id = int(e.get("TELEGRAM_ALLOWED_USER_ID") or 0)
+        s.bot_triage_every_min = int(e.get("BOT_TRIAGE_EVERY_MIN") or 0)
+        s.bot_triage_batch = int(e.get("BOT_TRIAGE_BATCH") or s.bot_triage_batch)
+        s.bot_digest_time = e.get("BOT_DIGEST_TIME", s.bot_digest_time)
         s.db_path = _abs(e.get("DB_PATH", s.db_path))
         s.trace_dir = _abs(e.get("TRACE_DIR", s.trace_dir))
         s.log_path = _abs(e.get("LOG_PATH", s.log_path))
