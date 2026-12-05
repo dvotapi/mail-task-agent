@@ -30,7 +30,8 @@ class LLMReply:
 
 
 class LLMClient(Protocol):
-    def chat(self, messages: list[dict], tools: list[dict] | None = None) -> LLMReply: ...
+    def chat(self, messages: list[dict], tools: list[dict] | None = None,
+             tool_choice: dict | None = None) -> LLMReply: ...
 
 
 class OpenAICompatClient:
@@ -38,7 +39,8 @@ class OpenAICompatClient:
         self.s = settings
         self._http = httpx.Client(timeout=settings.llm_timeout, trust_env=False)
 
-    def chat(self, messages: list[dict], tools: list[dict] | None = None) -> LLMReply:
+    def chat(self, messages: list[dict], tools: list[dict] | None = None,
+             tool_choice: dict | None = None) -> LLMReply:
         body: dict[str, Any] = {
             "model": self.s.llm_model,
             "messages": messages,
@@ -46,6 +48,8 @@ class OpenAICompatClient:
         }
         if tools:
             body["tools"] = tools
+        if tool_choice:
+            body["tool_choice"] = tool_choice
         if not self.s.llm_thinking and os.environ.get("LLM_VLLM", "false") == "true":
             body["chat_template_kwargs"] = {"enable_thinking": False}
         try:
@@ -96,7 +100,8 @@ class ScriptedClient:
     script: list[list[dict] | str]
     calls: list[list[dict]] = field(default_factory=list)
 
-    def chat(self, messages: list[dict], tools: list[dict] | None = None) -> LLMReply:
+    def chat(self, messages: list[dict], tools: list[dict] | None = None,
+             tool_choice: dict | None = None) -> LLMReply:
         self.calls.append(messages)
         if not self.script:
             return LLMReply({"role": "assistant", "content": "Готово."}, 10, 2)

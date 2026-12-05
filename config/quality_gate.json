@@ -1,0 +1,7 @@
+{
+  "_comment": "Порог выпуска классификатора. Зафиксирован 05.12.2026 ДО сравнения baseline и кандидата. Обоснование - в eval/triage/GATE.md.",
+  "eval_set": "eval/triage/cases_v1.jsonl",
+  "min_macro_f1": 0.80,
+  "min_keep_recall": 0.90,
+  "max_error_rate": 0.05
+}
