@@ -1,0 +1,25 @@
+# Сервис классификации писем.
+#   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
+#   python -m mlops.smoke --url http://127.0.0.1:8001
+# Ключ модели берётся из .env на хосте (только переменные LLM_*), в образ не попадает.
+# config/release.json подключён с хоста: после отката достаточно docker compose restart triage-api.
+services:
+  triage-api:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-dev}
+    image: mail-triage:${GIT_COMMIT:-dev}
+    command: ["uvicorn", "app.triage_api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_VLLM: ${LLM_VLLM:-false}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
+      LLM_RETRIES: ${LLM_RETRIES:-3}
+    volumes:
+      - ./config/release.json:/app/config/release.json:ro
+      - ./logs:/app/logs
+    restart: unless-stopped

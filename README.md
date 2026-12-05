@@ -106,10 +106,13 @@ python -m mlops.pipeline run --version llm-v2                  # prepare -> eval
 python -m mlops.pipeline status                                # что выпущено
 python -m mlops.pipeline rollback                              # откат на предыдущую версию
 mlflow ui --backend-store-uri sqlite:///mlflow.db              # интерфейс: http://127.0.0.1:5000
+python -m mlops.check_release                                  # годен ли выпуск (без модели)
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build   # сервис на :8001
+python -m mlops.smoke --url http://127.0.0.1:8001              # smoke-тест сервиса
 ```
 
 Наборы, рубрика, порог выпуска и журнал экспериментов: `eval/triage/`.
-Конвейер, реестр и откат: `docs/mlops.md`.
+Конвейер, реестр, откат, сервис и CI: `docs/mlops.md`.
 
 ## Тесты
 

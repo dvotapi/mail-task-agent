@@ -42,6 +42,7 @@ def mlenv(tmp_path, monkeypatch):
     monkeypatch.setenv("MLFLOW_ARTIFACT_ROOT", str(root / "mlartifacts"))
     monkeypatch.setattr(pipeline, "RUNS", root / "pipeline_runs")
     monkeypatch.setattr(pipeline, "RELEASE", root / "release.json")
+    monkeypatch.setattr(pipeline, "git_dirty", lambda: False)
     yield root
     mlflow.end_run()
 
@@ -111,3 +112,11 @@ def _always_keep_factory():
     def factory(version, policy, settings=None, client=None, min_confidence=0.6):
         return make_classifier(version, policy, settings, client=AlwaysKeep(), min_confidence=min_confidence)
     return factory
+
+
+def test_dirty_tree_blocks_publish(mlenv, monkeypatch):
+    monkeypatch.setattr(pipeline, "git_dirty", lambda: True)
+    with pytest.raises(pipeline.PipelineError, match="незакоммиченные"):
+        pipeline.run_all("llm-v2", client=Oracle(), run_id="dirty", trace=False)
+    state = pipeline.run_all("llm-v2", client=Oracle(), run_id="dirty2", trace=False, allow_dirty=True)
+    assert state["publish"]["published"] and state["git_dirty"]

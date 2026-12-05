@@ -52,8 +52,9 @@ class OpenAICompatClient:
             body["tool_choice"] = tool_choice
         if not self.s.llm_thinking and os.environ.get("LLM_VLLM", "false") == "true":
             body["chat_template_kwargs"] = {"enable_thinking": False}
+        last = max(1, self.s.llm_retries) - 1
         try:
-            for attempt in range(5):
+            for attempt in range(last + 1):
                 try:
                     r = self._http.post(
                         f"{self.s.llm_base_url.rstrip('/')}/chat/completions",
@@ -61,11 +62,11 @@ class OpenAICompatClient:
                         headers={"Authorization": f"Bearer {self.s.llm_api_key}"},
                     )
                 except httpx.TransportError:  # обрыв соединения — тоже повторяем
-                    if attempt == 4:
+                    if attempt == last:
                         raise
                     time.sleep(2 ** attempt)
                     continue
-                if r.status_code not in (429, 500, 502, 503) or attempt == 4:
+                if r.status_code not in (429, 500, 502, 503) or attempt == last:
                     break
                 time.sleep(2 ** attempt)
             r.raise_for_status()

@@ -28,7 +28,9 @@ class TriageModel(PythonModel):
             self.classifier = RulesClassifier(labels)
             return
         prompt = Path(context.artifacts["prompt"]).read_text(encoding="utf-8")
-        self.classifier = LLMClassifier(OpenAICompatClient(Settings.from_env()), labels, self.release["llm_model"],
+        settings = Settings.from_env()
+        settings.llm_model = self.release["llm_model"]   # модель из выпуска, а не из окружения
+        self.classifier = LLMClassifier(OpenAICompatClient(settings), labels, self.release["llm_model"],
                                         prompt_version=self.release["prompt_version"],
                                         min_confidence=self.release["min_confidence"], prompt_text=prompt)
 

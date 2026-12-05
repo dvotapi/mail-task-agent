@@ -41,6 +41,7 @@ class Settings:
     llm_thinking: bool = False          # рассуждения Qwen: медленнее, иногда точнее
     llm_timeout: float = 120.0
     llm_temperature: float = 0.0
+    llm_retries: int = 5                # попыток при 429/5xx и обрыве связи
     # агент
     prompt_version: str = "v2"          # v1 — baseline, v2 — улучшенная версия
     max_steps: int = 8                  # лимит шагов цикла агента
@@ -76,6 +77,7 @@ class Settings:
         s.llm_thinking = _bool("LLM_THINKING", s.llm_thinking)
         s.llm_timeout = float(e.get("LLM_TIMEOUT", s.llm_timeout))
         s.llm_temperature = float(e.get("LLM_TEMPERATURE", s.llm_temperature))
+        s.llm_retries = int(e.get("LLM_RETRIES", s.llm_retries))
         s.prompt_version = e.get("PROMPT_VERSION", s.prompt_version)
         s.max_steps = int(e.get("MAX_STEPS", s.max_steps))
         s.max_email_chars = int(e.get("MAX_EMAIL_CHARS", s.max_email_chars))

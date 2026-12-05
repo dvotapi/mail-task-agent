@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 import time
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -97,6 +98,16 @@ def git_commit() -> str:
         return os.environ.get("GIT_COMMIT", "unknown")
 
 
+def git_dirty() -> bool:
+    """Есть ли незакоммиченные изменения (выпуск должен указывать на коммит, где лежит его код)."""
+    try:
+        out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout
+        return bool(out.strip())
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def prompt_file(version: str) -> Path | None:
     name = LLM_PROMPTS.get(version)
     return ROOT / "prompts" / f"{name.replace('-', '_')}.md" if name else None
@@ -132,7 +143,7 @@ def prepare(run_id: str, version: str) -> dict:
         raise PipelineError("данные не прошли проверку:\n  " + "\n  ".join(problems))
     prompt = prompt_file(version)
     state = {"run_id": run_id, "version": version, "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-             "git_commit": git_commit(), "steps": {},
+             "git_commit": git_commit(), "git_dirty": git_dirty(), "steps": {},
              "prepare": {"sets": sets, "policy_sha256": sha(POLICY), "gate_sha256": sha(GATE),
                          "prompt_file": str(prompt.relative_to(ROOT)) if prompt else None,
                          "prompt_sha256": sha(prompt) if prompt else None}}
@@ -229,9 +240,13 @@ def validate(state: dict) -> dict:
     return state
 
 
-def publish(state: dict) -> dict:
+def publish(state: dict, allow_dirty: bool = False) -> dict:
     _require(state, "validate")
     val = state["validate"]
+    if state.get("git_dirty") and val["passed"] and not allow_dirty:
+        raise PipelineError(f"в репозитории есть незакоммиченные изменения: выпуск со ссылкой на коммит "
+                            f"{state['git_commit']} был бы невоспроизводим. Закоммитьте и запустите конвейер "
+                            "заново (или --allow-dirty для пробного выпуска)")
     if not val["passed"]:
         state["publish"] = {"published": False, "reason": "кандидат не прошёл проверку: " + "; ".join(val["reasons"])}
         _done(state, "publish")
@@ -246,7 +261,8 @@ def publish(state: dict) -> dict:
     version, prep = state["version"], state["prepare"]
     release = {"model_name": MODEL_NAME, "classifier": version,
                "prompt_version": LLM_PROMPTS.get(version), "prompt_file": prep["prompt_file"],
-               "prompt_sha256": prep["prompt_sha256"], "policy_sha256": prep["policy_sha256"],
+               "prompt_sha256": prep["prompt_sha256"], "policy_file": rel(POLICY),
+               "policy_sha256": prep["policy_sha256"],
                "llm_model": settings.llm_model if version in LLM_PROMPTS else None,
                "min_confidence": MIN_CONFIDENCE, "git_commit": state["git_commit"],
                "pipeline_run_id": state["run_id"], "mlflow_run_id": state["mlflow_run_id"],
@@ -256,7 +272,9 @@ def publish(state: dict) -> dict:
     artifacts = {"release": str(release_file), "policy": str(POLICY)}
     if prep["prompt_file"]:
         artifacts["prompt"] = str(ROOT / prep["prompt_file"])
-    with mlflow.start_run(run_id=state["mlflow_run_id"]):
+    with mlflow.start_run(run_id=state["mlflow_run_id"]), warnings.catch_warnings():
+        # MLflow просит подписи типов у predict; вход у модели - письма произвольной формы, проверку делает pydantic
+        warnings.filterwarnings("ignore", message=".*type hints.*")
         info = mlflow.pyfunc.log_model(name="model", python_model=str(MODEL_CODE), artifacts=artifacts,
                                        code_paths=[str(ROOT / "app")],
                                        pip_requirements=["httpx>=0.27", "pydantic>=2.7"],
@@ -355,7 +373,8 @@ def _require(state: dict, step: str) -> None:
         raise PipelineError(f"шаг {step} ещё не выполнен для прогона {state['run_id']}")
 
 
-def run_step(step: str, run_id: str, version: str | None = None, client=None, trace: bool = True) -> dict:
+def run_step(step: str, run_id: str, version: str | None = None, client=None, trace: bool = True,
+             allow_dirty: bool = False) -> dict:
     if step == "prepare":
         if not version:
             raise PipelineError("для prepare нужна --version")
@@ -366,20 +385,22 @@ def run_step(step: str, run_id: str, version: str | None = None, client=None, tr
     if step == "validate":
         return validate(state)
     if step == "publish":
-        return publish(state)
+        return publish(state, allow_dirty=allow_dirty)
     raise PipelineError(f"неизвестный шаг {step}; есть: {', '.join(STEPS)}")
 
 
-def run_all(version: str, client=None, trace: bool = True, run_id: str | None = None) -> dict:
+def run_all(version: str, client=None, trace: bool = True, run_id: str | None = None,
+            allow_dirty: bool = False) -> dict:
     run_id = run_id or new_run_id(version)
     state = {}
     for step in STEPS:
-        state = run_step(step, run_id, version, client=client, trace=trace)
+        state = run_step(step, run_id, version, client=client, trace=trace, allow_dirty=allow_dirty)
     return state
 
 
 def summary(state: dict) -> str:
-    lines = [f"прогон {state['run_id']}, версия {state['version']}, коммит {state['git_commit']}"]
+    lines = [f"прогон {state['run_id']}, версия {state['version']}, коммит {state['git_commit']}"
+             + (" (есть незакоммиченные изменения)" if state.get("git_dirty") else "")]
     for name, m in state.get("evaluate", {}).get("sets", {}).items():
         lines.append(f"  {name:8} macro-F1 {m['macro_f1']}  keep_recall {m['keep_recall']}  "
                      f"спрятано важных {m['hidden_important']}  ${m['cost_per_1000_usd']} на 1000")
@@ -401,22 +422,25 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="все шаги подряд")
     r.add_argument("--version", default="llm-v2")
     r.add_argument("--no-trace", action="store_true")
+    r.add_argument("--allow-dirty", action="store_true", help="выпуск при незакоммиченных изменениях (для проб)")
     s = sub.add_parser("step", help="один шаг")
     s.add_argument("name", choices=STEPS)
     s.add_argument("--run-id", required=True)
     s.add_argument("--version")
     s.add_argument("--no-trace", action="store_true")
+    s.add_argument("--allow-dirty", action="store_true")
     sub.add_parser("status", help="что сейчас выпущено")
     b = sub.add_parser("rollback", help="вернуть предыдущую версию")
     b.add_argument("--to", help="номер версии в реестре")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "run":
-            state = run_all(args.version, trace=not args.no_trace)
+            state = run_all(args.version, trace=not args.no_trace, allow_dirty=args.allow_dirty)
             print(summary(state))
             return 0 if state["validate"]["passed"] else BLOCKED
         if args.cmd == "step":
-            state = run_step(args.name, args.run_id, args.version, trace=not args.no_trace)
+            state = run_step(args.name, args.run_id, args.version, trace=not args.no_trace,
+                             allow_dirty=args.allow_dirty)
             print(summary(state))
             if args.name == "validate" and not state["validate"]["passed"]:
                 return BLOCKED

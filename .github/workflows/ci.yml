@@ -11,3 +11,24 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-mlops.txt
       # тесты идут на подменной модели: сеть, ключ и GPU не нужны
       - run: python -m pytest -q
+      # quality gate выпуска: метрики из config/release.json против config/quality_gate.json, хеши промпта и политики
+      - run: python -m mlops.check_release
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx
+      - run: docker build --build-arg GIT_COMMIT=${GITHUB_SHA::7} -t mail-triage:ci .
+      # без ключа модели: сервис должен подняться и отвечать keep по правилу безопасности
+      - run: >
+          docker run -d --name triage -p 127.0.0.1:8001:8000
+          -e LLM_BASE_URL=http://127.0.0.1:9/v1 -e LLM_RETRIES=1 -e LLM_TIMEOUT=5
+          mail-triage:ci uvicorn app.triage_api:create_app --factory --host 0.0.0.0 --port 8000
+      - run: python -m mlops.smoke --url http://127.0.0.1:8001 --expect-fallback --wait 60
+      - if: always()
+        run: docker logs triage
