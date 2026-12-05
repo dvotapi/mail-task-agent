@@ -1,7 +1,7 @@
 {
   "n": 53,
-  "accuracy": 0.962,
-  "macro_f1": 0.96,
+  "accuracy": 0.981,
+  "macro_f1": 0.983,
   "keep_recall": 1.0,
   "hidden_important": 0,
   "error_rate": 0.0,
@@ -9,7 +9,7 @@
   "accuracy_by_kind": {
     "borderline": 1.0,
     "invalid": 1.0,
-    "normal": 0.95
+    "normal": 0.975
   },
   "per_class": {
     "INBOX|КомПлатежи": {
@@ -31,10 +31,10 @@
       "support": 5
     },
     "INBOX|Путешествия": {
-      "precision": 0.857,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1": 0.923,
-      "support": 6
+      "f1": 1.0,
+      "support": 7
     },
     "INBOX|Скидки промокоды": {
       "precision": 1.0,
@@ -44,9 +44,9 @@
     },
     "INBOX|Чеки": {
       "precision": 1.0,
-      "recall": 0.8,
-      "f1": 0.889,
-      "support": 5
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
     },
     "archive": {
       "precision": 1.0,
@@ -64,14 +64,14 @@
   "avg_tokens": 1943,
   "cost_total_usd": 0.0127,
   "cost_per_1000_usd": 0.24,
-  "latency_avg_s": 1.617,
-  "latency_p95_s": 2.787,
+  "latency_avg_s": 1.676,
+  "latency_p95_s": 4.01,
   "meta": {
     "classifier": "llm-triage-v2/claude-haiku-5-5",
     "version": "llm-v2",
     "model": "claude-haiku-5-5",
     "cases_file": "eval/triage/cases_v1.jsonl",
-    "cases_sha256": "cee2d84c7616",
+    "cases_sha256": "e4a3a52d5cf5",
     "n_cases": 53,
     "policy_sha256": "d4d95d082d59",
     "gate": {
@@ -85,6 +85,6 @@
     "gate_reasons": [],
     "python": "3.14.8",
     "wall_seconds": 22.7,
-    "started_at": "2026-12-05T15:01:21"
+    "started_at": "2026-12-05T15:06:35"
   }
 }

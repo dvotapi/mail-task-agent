@@ -1,7 +1,7 @@
 {
   "n": 53,
-  "accuracy": 0.811,
-  "macro_f1": 0.836,
+  "accuracy": 0.83,
+  "macro_f1": 0.859,
   "keep_recall": 0.545,
   "hidden_important": 5,
   "error_rate": 0.0,
@@ -9,7 +9,7 @@
   "accuracy_by_kind": {
     "borderline": 0.625,
     "invalid": 0.8,
-    "normal": 0.85
+    "normal": 0.875
   },
   "per_class": {
     "INBOX|КомПлатежи": {
@@ -31,10 +31,10 @@
       "support": 5
     },
     "INBOX|Путешествия": {
-      "precision": 0.75,
+      "precision": 0.875,
       "recall": 1.0,
-      "f1": 0.857,
-      "support": 6
+      "f1": 0.933,
+      "support": 7
     },
     "INBOX|Скидки промокоды": {
       "precision": 1.0,
@@ -44,9 +44,9 @@
     },
     "INBOX|Чеки": {
       "precision": 1.0,
-      "recall": 0.8,
-      "f1": 0.889,
-      "support": 5
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
     },
     "archive": {
       "precision": 0.857,
@@ -65,13 +65,13 @@
   "cost_total_usd": 0.0,
   "cost_per_1000_usd": 0.0,
   "latency_avg_s": 0.0,
-  "latency_p95_s": 0.0,
+  "latency_p95_s": 0.0001,
   "meta": {
     "classifier": "rules-v1",
     "version": "rules-v1",
     "model": null,
     "cases_file": "eval/triage/cases_v1.jsonl",
-    "cases_sha256": "cee2d84c7616",
+    "cases_sha256": "e4a3a52d5cf5",
     "n_cases": 53,
     "policy_sha256": "d4d95d082d59",
     "gate": {
@@ -87,6 +87,6 @@
     ],
     "python": "3.14.8",
     "wall_seconds": 0.0,
-    "started_at": "2026-12-05T14:55:17"
+    "started_at": "2026-12-05T15:06:12"
   }
 }
