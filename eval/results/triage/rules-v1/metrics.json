@@ -1,0 +1,92 @@
+{
+  "n": 53,
+  "accuracy": 0.811,
+  "macro_f1": 0.836,
+  "keep_recall": 0.545,
+  "hidden_important": 5,
+  "error_rate": 0.0,
+  "low_confidence_kept": 0,
+  "accuracy_by_kind": {
+    "borderline": 0.625,
+    "invalid": 0.8,
+    "normal": 0.85
+  },
+  "per_class": {
+    "INBOX|КомПлатежи": {
+      "precision": 1.0,
+      "recall": 0.833,
+      "f1": 0.909,
+      "support": 6
+    },
+    "INBOX|КомПлатежи|Домашний интернет": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 6
+    },
+    "INBOX|Покупки": {
+      "precision": 0.625,
+      "recall": 1.0,
+      "f1": 0.769,
+      "support": 5
+    },
+    "INBOX|Путешествия": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857,
+      "support": 6
+    },
+    "INBOX|Скидки промокоды": {
+      "precision": 1.0,
+      "recall": 0.714,
+      "f1": 0.833,
+      "support": 7
+    },
+    "INBOX|Чеки": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.889,
+      "support": 5
+    },
+    "archive": {
+      "precision": 0.857,
+      "recall": 0.857,
+      "f1": 0.857,
+      "support": 7
+    },
+    "keep": {
+      "precision": 0.6,
+      "recall": 0.545,
+      "f1": 0.571,
+      "support": 11
+    }
+  },
+  "avg_tokens": 0,
+  "cost_total_usd": 0.0,
+  "cost_per_1000_usd": 0.0,
+  "latency_avg_s": 0.0,
+  "latency_p95_s": 0.0,
+  "meta": {
+    "classifier": "rules-v1",
+    "version": "rules-v1",
+    "model": null,
+    "cases_file": "eval/triage/cases_v1.jsonl",
+    "cases_sha256": "cee2d84c7616",
+    "n_cases": 53,
+    "policy_sha256": "d4d95d082d59",
+    "gate": {
+      "_comment": "Порог выпуска классификатора. Зафиксирован 05.12.2026 ДО сравнения baseline и кандидата. Обоснование - в eval/triage/GATE.md.",
+      "eval_set": "eval/triage/cases_v1.jsonl",
+      "min_macro_f1": 0.8,
+      "min_keep_recall": 0.9,
+      "max_error_rate": 0.05
+    },
+    "gate_passed": false,
+    "gate_reasons": [
+      "keep_recall 0.545 < 0.9"
+    ],
+    "python": "3.14.8",
+    "wall_seconds": 0.0,
+    "started_at": "2026-12-05T14:55:17"
+  }
+}
