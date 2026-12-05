@@ -8,6 +8,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-mlops.txt
       # тесты идут на подменной модели: сеть, ключ и GPU не нужны
       - run: python -m pytest -q

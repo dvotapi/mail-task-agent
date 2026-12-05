@@ -20,11 +20,14 @@ MAX_BODY = 3000
 
 class LLMClassifier:
     def __init__(self, client: LLMClient, labels: dict[str, str], model: str,
-                 prompt_version: str = "triage-v1", min_confidence: float = 0.6):
+                 prompt_version: str = "triage-v1", min_confidence: float = 0.6,
+                 prompt_text: str | None = None):
         self.client, self.labels, self.model = client, labels, model
         self.prompt_version, self.min_confidence = prompt_version, min_confidence
         self.version = f"llm-{prompt_version}/{model}"
-        self.prompt = (ROOT / "prompts" / f"{prompt_version.replace('-', '_')}.md").read_text(encoding="utf-8")
+        # prompt_text передаётся, когда модель загружается из реестра MLflow (промпт лежит в артефактах)
+        self.prompt = prompt_text or (ROOT / "prompts" / f"{prompt_version.replace('-', '_')}.md").read_text(
+            encoding="utf-8")
 
     def tool(self) -> dict:
         return {"type": "function", "function": {

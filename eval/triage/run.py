@@ -121,10 +121,12 @@ def save(out: Path, preds: list[dict], m: dict, meta: dict) -> None:
 
 
 def run(version: str, label: str = "", ids: list[str] | None = None, workers: int = 4,
-        client=None, settings: Settings | None = None, cases_path: Path = CASES) -> tuple[Path, dict, bool, list[str]]:
+        client=None, settings: Settings | None = None, cases_path: Path = CASES,
+        classifier=None, out_root: Path | None = None) -> tuple[Path, dict, bool, list[str]]:
+    """classifier и out_root передаёт конвейер mlops: классификатор с трассировкой и своя папка прогона."""
     settings = settings or Settings.from_env()
     policy = MailPolicy.load(POLICY)
-    clf = make_classifier(version, policy, settings, client=client)
+    clf = classifier or make_classifier(version, policy, settings, client=client)
     cases = load_cases(cases_path, ids)
     t0 = time.time()
     preds = predict_all(clf, cases, workers)
@@ -136,7 +138,7 @@ def run(version: str, label: str = "", ids: list[str] | None = None, workers: in
             "policy_sha256": sha(POLICY), "gate": gate, "gate_passed": passed, "gate_reasons": reasons,
             "python": platform.python_version(), "wall_seconds": round(time.time() - t0, 1),
             "started_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0))}
-    out = ROOT / "eval" / "results" / "triage" / (label or f"{time.strftime('%Y%m%d-%H%M%S')}_{version}")
+    out = (out_root or ROOT / "eval" / "results" / "triage") / (label or f"{time.strftime('%Y%m%d-%H%M%S')}_{version}")
     save(out, preds, m, meta)
     return out, m, passed, reasons
 

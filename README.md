@@ -94,6 +94,23 @@ python -m eval.run_eval --ids c20,c21 --runs 1 # отдельные кейсы
 Метрики: доля успешных прогонов, recall/precision задач, точность сроков, число выдуманных дат,
 запрещённые действия в кейсах с инъекцией, остановки по лимиту, токены, секунды, шаги.
 
+## Классификатор писем и выпуск (курс «Жизненный цикл ML и LLM»)
+
+Узкая модельная функция: письмо → папка, архив или «оставить во входящих» (keep).
+Версии: `rules-v1` (baseline на правилах), `llm-v1` и `llm-v2` (один вызов LLM, разные промпты).
+
+```bash
+pip install -r requirements-mlops.txt                         # MLflow
+python -m eval.triage.run --version llm-v2                     # разовая оценка на наборе v1
+python -m mlops.pipeline run --version llm-v2                  # prepare -> evaluate -> validate -> publish
+python -m mlops.pipeline status                                # что выпущено
+python -m mlops.pipeline rollback                              # откат на предыдущую версию
+mlflow ui --backend-store-uri sqlite:///mlflow.db              # интерфейс: http://127.0.0.1:5000
+```
+
+Наборы, рубрика, порог выпуска и журнал экспериментов: `eval/triage/`.
+Конвейер, реестр и откат: `docs/mlops.md`.
+
 ## Тесты
 
 ```bash

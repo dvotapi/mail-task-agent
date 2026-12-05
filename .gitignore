@@ -9,3 +9,6 @@ logs/
 traces/
 mlruns/
 data/dataset/
+mlflow.db
+mlartifacts/
+pipeline_runs/
