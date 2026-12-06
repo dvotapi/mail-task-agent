@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
 USER airflow
-COPY --chmod=644 requirements.txt requirements-mlops.txt /tmp/pipeline/
+COPY --chown=airflow:0 requirements.txt requirements-mlops.txt /tmp/pipeline/
 RUN python -m venv /home/airflow/pipeline-venv \
     && /home/airflow/pipeline-venv/bin/pip install --no-cache-dir \
        -r /tmp/pipeline/requirements.txt -r /tmp/pipeline/requirements-mlops.txt
