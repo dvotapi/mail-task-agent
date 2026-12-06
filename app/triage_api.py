@@ -17,7 +17,7 @@ import os
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -146,7 +146,7 @@ def create_app(client: LLMClient | None = None, release_path: Path | None = None
         p = classifier.predict(req.to_email(request_id))
         latency_ms = int((time.perf_counter() - start) * 1000)
         fallback = p.label == KEEP and (p.error is not None or (p.raw_label not in (None, KEEP)))
-        log.write({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "request_id": request_id,
+        log.write({"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "request_id": request_id,
                    "release": release.get("registry_version"), "classifier": p.version, "label": p.label,
                    "raw_label": p.raw_label, "confidence": p.confidence, "fallback": fallback, "error": p.error,
                    "latency_ms": latency_ms, "prompt_tokens": p.prompt_tokens,

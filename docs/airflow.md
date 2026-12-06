@@ -73,3 +73,8 @@ curl -s http://127.0.0.1:8001/version
 ```
 
 В `/version` видно `registry_version: 1` и `rolled_back_from: 2`.
+
+## Мониторинг
+
+DAG `mail_triage_monitor` раз в час запускает `python -m mlops.monitor`. Если сработал порог,
+задача `check` красная. Подробно: `docs/monitoring.md`.

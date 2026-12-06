@@ -41,7 +41,7 @@ with DAG(
     tags=["mlops", "mail-triage"],
     params={
         "version": Param("llm-v2", enum=["rules-v1", "llm-v1", "llm-v2"], description="версия классификатора"),
-        "llm_model": Param("", type="string", description="модель LLM; пусто - из .env"),
+        "llm_model": Param(None, type=["null", "string"], description="модель LLM; пусто - из .env"),
         "simulate_failure": Param(False, type="boolean",
                                   description="первая попытка evaluate падает (показ повторов)"),
         "allow_dirty": Param(False, type="boolean", description="разрешить выпуск при незакоммиченных изменениях"),

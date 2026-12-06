@@ -114,6 +114,7 @@ python -m mlops.smoke --url http://127.0.0.1:8001              # smoke-тест 
 Наборы, рубрика, порог выпуска и журнал экспериментов: `eval/triage/`.
 Конвейер, реестр, откат, сервис и CI: `docs/mlops.md`.
 Airflow (DAG `mail_triage_release`, запуск в Docker): `docs/airflow.md`.
+Мониторинг сервиса по журналу запросов: `docs/monitoring.md` (`python -m mlops.monitor`).
 
 ## Тесты
 
