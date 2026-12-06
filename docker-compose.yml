@@ -1,4 +1,4 @@
-# Сервис классификации писем.
+# Сервис классификации писем и Airflow для конвейера выпуска.
 #   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
 #   python -m mlops.smoke --url http://127.0.0.1:8001
 # Ключ модели берётся из .env на хосте (только переменные LLM_*), в образ не попадает.
@@ -23,3 +23,34 @@ services:
       - ./config/release.json:/app/config/release.json:ro
       - ./logs:/app/logs
     restart: unless-stopped
+
+  # Airflow: docker compose --profile airflow up -d --build airflow   (запускать из корня репозитория)
+  # Интерфейс: http://127.0.0.1:8080, DAG mail_triage_release.
+  # Репозиторий подключён по тому же пути, что на хосте: пути в MLflow (mlflow.db, mlartifacts/)
+  # совпадают, и прогоны из Airflow видны в mlflow ui на хосте. Ключ модели конвейер читает из .env.
+  airflow:
+    profiles: ["airflow"]
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    image: mail-triage-airflow:3.3.2
+    command: ["standalone"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      MAIL_AGENT_DIR: ${PWD}
+      AIRFLOW__CORE__DAGS_FOLDER: ${PWD}/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # без входа: стенд доступен только с этого компьютера
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+      # git внутри контейнера работает с репозиторием другого владельца
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: "*"
+    volumes:
+      - ${PWD}:${PWD}
+      - airflow-home:/opt/airflow
+    restart: unless-stopped
+
+volumes:
+  airflow-home:

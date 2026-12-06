@@ -69,9 +69,10 @@ def test_blocked_candidate_is_not_published(mlenv):
     assert pipeline.champion_info() is None and not pipeline.RELEASE.exists()
     run = mlflow.get_run(state["mlflow_run_id"])
     assert run.data.tags["gate_passed"] == "False" and "v1_macro_f1" in run.data.metrics
+    assert pipeline.main(["show", "--run-id", "blocked"]) == 0
 
 
-def test_publish_rollback_and_load(mlenv):
+def test_publish_rollback_and_load(mlenv, monkeypatch):
     s1 = pipeline.run_all("llm-v1", client=Oracle(), run_id="first", trace=False)
     assert s1["publish"]["registry_version"] == 1
     s2 = pipeline.run_all("llm-v2", client=Oracle(), run_id="second")
@@ -82,10 +83,19 @@ def test_publish_rollback_and_load(mlenv):
     again = pipeline.run_all("llm-v2", client=Oracle(), run_id="third", trace=False)
     assert not again["publish"]["published"] and "уже champion" in again["publish"]["reason"]
 
+    monkeypatch.setenv("LLM_MODEL", "glm-5.3-flash")   # та же версия на другой модели - это новый выпуск
+    other = pipeline.run_all("llm-v2", client=Oracle(), run_id="other-model", trace=False)
+    assert other["publish"]["registry_version"] == 3
+    assert json.loads(pipeline.RELEASE.read_text(encoding="utf-8"))["llm_model"] == "glm-5.3-flash"
+    monkeypatch.delenv("LLM_MODEL")
+    pipeline.rollback(to="2")
+
     back = pipeline.rollback()
-    assert back["registry_version"] == 1 and back["rolled_back_from"] == 2
+    assert back["registry_version"] == 3 and back["rolled_back_from"] == 2
+    back = pipeline.rollback(to="1")
+    assert back["registry_version"] == 1 and back["rolled_back_from"] == 3
     st = pipeline.status()
-    assert st["champion"]["version"] == "1" and st["previous"]["version"] == "2"
+    assert st["champion"]["version"] == "1" and st["previous"]["version"] == "3"
     assert json.loads(pipeline.RELEASE.read_text(encoding="utf-8"))["classifier"] == "llm-v1"
 
     model = mlflow.pyfunc.load_model(f"models:/{MODEL_NAME}@champion")

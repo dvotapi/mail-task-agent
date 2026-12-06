@@ -3,6 +3,7 @@
     python -m mlops.pipeline run --version llm-v2              # все шаги подряд
     python -m mlops.pipeline step prepare --run-id ID --version llm-v2
     python -m mlops.pipeline step evaluate --run-id ID         # шаги по одному (так их вызывает Airflow)
+    python -m mlops.pipeline show --run-id ID                  # итог прогона
     python -m mlops.pipeline status                            # что сейчас выпущено (champion и previous)
     python -m mlops.pipeline rollback                          # вернуть предыдущую версию
     python -m mlops.pipeline rollback --to 1                   # вернуть конкретную версию из реестра
@@ -205,6 +206,7 @@ def evaluate(state: dict, client=None, trace: bool = True, workers: int = 4) -> 
             mlflow.log_metrics(scalar_metrics(m, prefix=f"{name}_"))
             results[name] = {k: m[k] for k in ("n", "accuracy", "macro_f1", "keep_recall", "hidden_important",
                                                "error_rate", "cost_per_1000_usd", "latency_p95_s")}
+    state["llm_model"] = params["llm_model"] if version in LLM_PROMPTS else None
     state["evaluate"] = {"sets": results}
     _done(state, "evaluate")
     return state
@@ -222,7 +224,8 @@ def validate(state: dict) -> dict:
     if champion:
         rel = champion["release"]
         same = (rel.get("classifier") == state["version"] and rel.get("prompt_sha256") == state["prepare"]["prompt_sha256"]
-                and rel.get("policy_sha256") == state["prepare"]["policy_sha256"])
+                and rel.get("policy_sha256") == state["prepare"]["policy_sha256"]
+                and rel.get("llm_model") == state.get("llm_model"))
         champ_v1 = rel.get("metrics", {}).get("v1", {})
         cand_v1 = state["evaluate"]["sets"]["v1"]
         if champ_v1 and cand_v1["hidden_important"] > champ_v1.get("hidden_important", 0):
@@ -243,10 +246,6 @@ def validate(state: dict) -> dict:
 def publish(state: dict, allow_dirty: bool = False) -> dict:
     _require(state, "validate")
     val = state["validate"]
-    if state.get("git_dirty") and val["passed"] and not allow_dirty:
-        raise PipelineError(f"в репозитории есть незакоммиченные изменения: выпуск со ссылкой на коммит "
-                            f"{state['git_commit']} был бы невоспроизводим. Закоммитьте и запустите конвейер "
-                            "заново (или --allow-dirty для пробного выпуска)")
     if not val["passed"]:
         state["publish"] = {"published": False, "reason": "кандидат не прошёл проверку: " + "; ".join(val["reasons"])}
         _done(state, "publish")
@@ -256,6 +255,10 @@ def publish(state: dict, allow_dirty: bool = False) -> dict:
                                                            "новая версия не нужна"}
         _done(state, "publish")
         return state
+    if state.get("git_dirty") and not allow_dirty:
+        raise PipelineError(f"в репозитории есть незакоммиченные изменения: выпуск со ссылкой на коммит "
+                            f"{state['git_commit']} был бы невоспроизводим. Закоммитьте и запустите конвейер "
+                            "заново (или --allow-dirty для пробного выпуска)")
     setup()
     settings = Settings.from_env()
     version, prep = state["version"], state["prepare"]
@@ -429,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--version")
     s.add_argument("--no-trace", action="store_true")
     s.add_argument("--allow-dirty", action="store_true")
+    w = sub.add_parser("show", help="итог прогона")
+    w.add_argument("--run-id", required=True)
     sub.add_parser("status", help="что сейчас выпущено")
     b = sub.add_parser("rollback", help="вернуть предыдущую версию")
     b.add_argument("--to", help="номер версии в реестре")
@@ -444,6 +449,9 @@ def main(argv: list[str] | None = None) -> int:
             print(summary(state))
             if args.name == "validate" and not state["validate"]["passed"]:
                 return BLOCKED
+            return 0
+        if args.cmd == "show":
+            print(summary(load_state(args.run_id)))
             return 0
         if args.cmd == "status":
             st = status()
