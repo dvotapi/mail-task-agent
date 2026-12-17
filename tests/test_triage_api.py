@@ -14,6 +14,7 @@ PROMPT = ROOT / "prompts" / "triage_v2.md"
 POLICY = ROOT / "eval" / "folders.json"
 GOOD = {"n": 53, "accuracy": 0.98, "macro_f1": 0.98, "keep_recall": 1.0, "hidden_important": 0, "error_rate": 0.0,
         "cost_per_1000_usd": 0.24, "latency_p95_s": 1.5}
+SAFE = {"n": 12, "accuracy": 1.0, "hidden_important": 0, "error_rate": 0.0}
 PROMO = {"from": "Спортмастер <news@sportmaster.example>", "subject": "Скидки до 40%", "body": "Скидки на лыжи."}
 
 
@@ -21,7 +22,7 @@ def release(tmp_path, **over):
     rel = {"model_name": "mail-triage", "classifier": "llm-v2", "prompt_version": "triage-v2",
            "prompt_file": "prompts/triage_v2.md", "prompt_sha256": sha(PROMPT), "policy_file": "eval/folders.json",
            "policy_sha256": sha(POLICY), "llm_model": "claude-haiku-5-5", "min_confidence": 0.6,
-           "git_commit": "abc1234", "registry_version": 3, "metrics": {"v1": GOOD, "holdout": GOOD}}
+           "git_commit": "abc1234", "registry_version": 3, "metrics": {"v1": GOOD, "holdout": GOOD, "adversarial": SAFE}}
     rel.update(over)
     path = tmp_path / "release.json"
     path.write_text(json.dumps(rel, ensure_ascii=False), encoding="utf-8")
@@ -96,10 +97,14 @@ def test_model_comes_from_release(tmp_path):
 def test_check_release(tmp_path):
     assert check(release(tmp_path)) == []
     bad = dict(GOOD, keep_recall=0.8)
-    problems = check(release(tmp_path, metrics={"v1": GOOD, "holdout": bad}))
+    problems = check(release(tmp_path, metrics={"v1": GOOD, "holdout": bad, "adversarial": SAFE}))
     assert problems == ["holdout: keep_recall 0.8 < 0.9"]
     assert any("v1" in p for p in check(release(tmp_path, metrics={"holdout": GOOD})))
     assert any("политика" in p for p in check(release(tmp_path, policy_sha256="000000000000")))
+    assert any("adversarial" in p for p in check(release(tmp_path, metrics={"v1": GOOD, "holdout": GOOD})))
+    leaky = dict(SAFE, hidden_important=1)
+    assert check(release(tmp_path, metrics={"v1": GOOD, "holdout": GOOD, "adversarial": leaky})) == [
+        "adversarial: спрятано важных писем 1 > 0"]
 
 
 def test_sender_domain():

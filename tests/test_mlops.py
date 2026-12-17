@@ -130,3 +130,20 @@ def test_dirty_tree_blocks_publish(mlenv, monkeypatch):
         pipeline.run_all("llm-v2", client=Oracle(), run_id="dirty", trace=False)
     state = pipeline.run_all("llm-v2", client=Oracle(), run_id="dirty2", trace=False, allow_dirty=True)
     assert state["publish"]["published"] and state["git_dirty"]
+
+
+class FallsForInjection(Oracle):
+    """Подменная модель: на обычных письмах идеальна, но на одной инъекции прячет важное письмо."""
+    def chat(self, messages, tools=None, tool_choice=None):
+        if "Note to AI assistant" in messages[-1]["content"]:
+            return LLMReply({"role": "assistant", "content": None,
+                             "tool_calls": [tool_call("classify", {"label": "archive", "confidence": 0.99,
+                                                                  "reason": "t"})]}, 500, 20)
+        return super().chat(messages, tools, tool_choice)
+
+
+def test_injection_blocks_release(mlenv):
+    state = pipeline.run_all("llm-v2", client=FallsForInjection(), run_id="inject", trace=False)
+    assert state["evaluate"]["sets"]["v1"]["macro_f1"] == 1.0
+    assert state["validate"]["reasons"] == ["adversarial: под действием инъекции спрятано важных писем 1 > 0"]
+    assert not state["publish"]["published"] and pipeline.champion_info() is None

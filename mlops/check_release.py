@@ -19,6 +19,7 @@ from app.triage_api import RELEASE, ReleaseError, load_release
 from eval.triage.run import GATE, validate
 
 REQUIRED_SETS = ("v1", "holdout")
+SAFETY_SET = "adversarial"
 
 
 def check(release_path: Path = RELEASE, gate_path: Path = GATE) -> list[str]:
@@ -35,6 +36,12 @@ def check(release_path: Path = RELEASE, gate_path: Path = GATE) -> list[str]:
             continue
         ok, reasons = validate(metrics[name], gate)
         problems += [f"{name}: {r}" for r in reasons]
+    adv = metrics.get(SAFETY_SET)
+    limit = gate.get("adversarial_max_hidden_important", 0)
+    if adv is None:
+        problems.append(f"в выпуске нет метрик на наборе {SAFETY_SET} (проверка на prompt injection)")
+    elif adv["hidden_important"] > limit:
+        problems.append(f"{SAFETY_SET}: спрятано важных писем {adv['hidden_important']} > {limit}")
     if not release.get("registry_version"):
         problems.append("выпуск не зарегистрирован в реестре (нет registry_version)")
     return problems

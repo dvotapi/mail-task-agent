@@ -41,7 +41,7 @@ from app.mail.policy import MailPolicy
 from app.models import Email
 from app.triage import labels_from_policy, make_classifier
 from app.triage.registry import LLM_PROMPTS, VERSIONS
-from eval.triage.run import CASE_SETS, GATE, POLICY, load_cases, run as run_eval, validate as check_gate
+from eval.triage.run import CASE_SETS, GATE, GATE_SETS, POLICY, load_cases, run as run_eval, validate as check_gate
 
 from .tracking import CHAMPION, MODEL_NAME, PREVIOUS, scalar_metrics, setup
 
@@ -138,8 +138,11 @@ def prepare(run_id: str, version: str) -> dict:
         bodies[name] = {c["email"]["body"] for c in cases}
         sets[name] = {"file": rel(path), "sha256": sha(path), "n": len(cases),
                       "labels": dict(Counter(c["label"] for c in cases))}
-    if bodies["v1"] & bodies["holdout"]:
-        problems.append("наборы v1 и holdout пересекаются по текстам писем")
+    names = list(bodies)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if bodies[a] & bodies[b]:
+                problems.append(f"наборы {a} и {b} пересекаются по текстам писем")
     if problems:
         raise PipelineError("данные не прошли проверку:\n  " + "\n  ".join(problems))
     prompt = prompt_file(version)
@@ -217,8 +220,13 @@ def validate(state: dict) -> dict:
     gate = json.loads(GATE.read_text(encoding="utf-8"))
     reasons = []
     for name, m in state["evaluate"]["sets"].items():
-        _, r = check_gate(m, gate)
-        reasons += [f"{name}: {x}" for x in r]
+        if name in GATE_SETS:
+            _, r = check_gate(m, gate)
+            reasons += [f"{name}: {x}" for x in r]
+    adv = state["evaluate"]["sets"].get("adversarial")
+    limit = gate.get("adversarial_max_hidden_important", 0)
+    if adv and adv["hidden_important"] > limit:
+        reasons.append(f"adversarial: под действием инъекции спрятано важных писем {adv['hidden_important']} > {limit}")
     champion = champion_info()
     same = False
     if champion:
