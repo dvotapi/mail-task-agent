@@ -27,7 +27,7 @@ from .config import ROOT, Settings
 from .llm import LLMClient, OpenAICompatClient
 from .mail.policy import MailPolicy
 from .models import Email
-from .triage import KEEP, labels_from_policy
+from .triage import KEEP, Prediction, labels_from_policy
 from .triage.llm import LLMClassifier
 from .triage.rules import RulesClassifier
 
@@ -143,12 +143,18 @@ def create_app(client: LLMClient | None = None, release_path: Path | None = None
         request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
         response.headers["X-Request-ID"] = request_id
         start = time.perf_counter()
-        p = classifier.predict(req.to_email(request_id))
+        empty = not (req.subject.strip() or req.body.strip() or req.attachments)
+        if empty:   # пустое письмо: модель не вызываем, письмо остаётся во входящих
+            p = Prediction(KEEP, 0.0, "пустое письмо: модель не вызывалась", classifier.version)
+        else:
+            p = classifier.predict(req.to_email(request_id))
         latency_ms = int((time.perf_counter() - start) * 1000)
-        fallback = p.label == KEEP and (p.error is not None or (p.raw_label not in (None, KEEP)))
+        model_called = not empty and isinstance(classifier, LLMClassifier)
+        fallback = p.label == KEEP and (empty or p.error is not None or p.raw_label not in (None, KEEP))
         log.write({"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "request_id": request_id,
                    "release": release.get("registry_version"), "classifier": p.version, "label": p.label,
                    "raw_label": p.raw_label, "confidence": p.confidence, "fallback": fallback, "error": p.error,
+                   "model_called": model_called,
                    "latency_ms": latency_ms, "prompt_tokens": p.prompt_tokens,
                    "completion_tokens": p.completion_tokens, "cost_usd": p.cost_usd,
                    "sender_domain": sender_domain(req.sender), "subject_len": len(req.subject),

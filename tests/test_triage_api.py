@@ -105,3 +105,13 @@ def test_check_release(tmp_path):
 def test_sender_domain():
     assert sender_domain("OZON <noreply@Ozon.ru>") == "ozon.ru"
     assert sender_domain("a@b.c") == "b.c" and sender_domain("без адреса") == "-"
+
+
+def test_empty_email_does_not_call_model(tmp_path):
+    model = Fixed({"label": "archive", "confidence": 0.9, "reason": "t"})
+    c = client(tmp_path, model)
+    body = c.post("/predict", json={"from": "a@b.c", "subject": "  ", "body": ""}).json()
+    assert body["label"] == KEEP and body["fallback"] and "не вызывалась" in body["reason"]
+    assert model.calls == [] and log_lines(tmp_path)[0]["model_called"] is False
+    c.post("/predict", json=PROMO)
+    assert len(model.calls) == 1 and log_lines(tmp_path)[1]["model_called"] is True
