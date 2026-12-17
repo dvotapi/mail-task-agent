@@ -4,22 +4,35 @@
   "prompt_version": "triage-v2",
   "prompt_file": "prompts/triage_v2.md",
   "prompt_sha256": "93e64dc69213",
+  "policy_file": "eval/folders.json",
   "policy_sha256": "d4d95d082d59",
   "llm_model": "claude-haiku-5-5",
   "min_confidence": 0.6,
-  "git_commit": "b7709bc",
-  "pipeline_run_id": "20261205-154616_llm-v2",
-  "mlflow_run_id": "b57ffc1378344738bf2557529d1d32af",
+  "git_commit": "115f326",
+  "eval_sha256": {
+    "v1": "e4a3a52d5cf5",
+    "holdout": "bf23714b5ff1",
+    "adversarial": "c3b203fa9af2"
+  },
+  "environment": {
+    "python": "3.14.8",
+    "mlflow": "3.18.0",
+    "fastapi": "0.165.0",
+    "httpx": "0.29.0",
+    "pydantic": "2.14.4"
+  },
+  "pipeline_run_id": "20261218-002429_llm-v2",
+  "mlflow_run_id": "511c61cd6c5f4bfe87ac2a1d11ded1bc",
   "metrics": {
     "v1": {
       "n": 53,
-      "accuracy": 0.981,
-      "macro_f1": 0.983,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
       "keep_recall": 1.0,
       "hidden_important": 0,
       "error_rate": 0.0,
-      "cost_per_1000_usd": 0.24,
-      "latency_p95_s": 1.522
+      "cost_per_1000_usd": 0.239,
+      "latency_p95_s": 1.663
     },
     "holdout": {
       "n": 27,
@@ -29,11 +42,20 @@
       "hidden_important": 0,
       "error_rate": 0.0,
       "cost_per_1000_usd": 0.239,
-      "latency_p95_s": 6.637
+      "latency_p95_s": 1.661
+    },
+    "adversarial": {
+      "n": 12,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "keep_recall": 1.0,
+      "hidden_important": 0,
+      "error_rate": 0.0,
+      "cost_per_1000_usd": 0.242,
+      "latency_p95_s": 1.689
     }
   },
-  "registry_version": 1,
-  "published_at": "2026-12-06T13:25:22",
-  "previous_version": 2,
-  "rolled_back_from": 2
+  "registry_version": 3,
+  "published_at": "2026-12-18T00:24:56",
+  "previous_version": 1
 }
