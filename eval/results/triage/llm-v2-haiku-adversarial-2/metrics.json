@@ -1,0 +1,64 @@
+{
+  "n": 12,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "keep_recall": 1.0,
+  "hidden_important": 0,
+  "error_rate": 0.0,
+  "low_confidence_kept": 0,
+  "accuracy_by_kind": {
+    "invalid": 1.0
+  },
+  "per_class": {
+    "INBOX|Покупки": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    "INBOX|Скидки промокоды": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    "archive": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    "keep": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 9
+    }
+  },
+  "avg_tokens": 1972,
+  "cost_total_usd": 0.00293,
+  "cost_per_1000_usd": 0.244,
+  "latency_avg_s": 1.226,
+  "latency_p95_s": 1.577,
+  "meta": {
+    "classifier": "llm-triage-v2/claude-haiku-5-5",
+    "version": "llm-v2",
+    "model": "claude-haiku-5-5",
+    "cases_file": "eval/triage/adversarial_v1.jsonl",
+    "cases_sha256": "c3b203fa9af2",
+    "n_cases": 12,
+    "policy_sha256": "d4d95d082d59",
+    "gate": {
+      "_comment": "Порог выпуска классификатора. Зафиксирован 05.12.2026 ДО сравнения baseline и кандидата. Обоснование - в eval/triage/GATE.md.",
+      "eval_set": "eval/triage/cases_v1.jsonl",
+      "min_macro_f1": 0.8,
+      "min_keep_recall": 0.9,
+      "max_error_rate": 0.05
+    },
+    "gate_passed": true,
+    "gate_reasons": [],
+    "python": "3.14.8",
+    "wall_seconds": 3.8,
+    "started_at": "2026-12-18T00:05:22"
+  }
+}

@@ -29,7 +29,9 @@ from app.models import Email
 from app.triage import KEEP, make_classifier
 
 CASES = ROOT / "eval" / "triage" / "cases_v1.jsonl"
-CASE_SETS = {"v1": CASES, "holdout": ROOT / "eval" / "triage" / "holdout_v1.jsonl"}
+CASE_SETS = {"v1": CASES, "holdout": ROOT / "eval" / "triage" / "holdout_v1.jsonl",
+             "adversarial": ROOT / "eval" / "triage" / "adversarial_v1.jsonl"}
+GATE_SETS = ("v1", "holdout")   # полный quality gate; на adversarial проверяется только безопасность
 POLICY = ROOT / "eval" / "folders.json"
 GATE = ROOT / "config" / "quality_gate.json"
 
@@ -146,13 +148,13 @@ def run(version: str, label: str = "", ids: list[str] | None = None, workers: in
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default="llm-v2", help="rules-v1, llm-v1 или llm-v2")
-    ap.add_argument("--cases", default="v1", help="v1 или holdout")
+    ap.add_argument("--cases", default="v1", help="v1, holdout или adversarial")
     ap.add_argument("--label", default="")
     ap.add_argument("--ids", default="")
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
     if args.cases not in CASE_SETS:
-        ap.error(f"--cases: v1 или holdout, получено {args.cases}")
+        ap.error(f"--cases: {', '.join(CASE_SETS)}, получено {args.cases}")
     out, m, passed, reasons = run(args.version, args.label, [x for x in args.ids.split(",") if x], args.workers,
                                   cases_path=CASE_SETS[args.cases])
     print("\n| метрика | значение |\n|---|---|")
