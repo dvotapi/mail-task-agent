@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import platform
+from importlib import metadata
 import json
 import os
 import subprocess
@@ -109,6 +111,22 @@ def git_dirty() -> bool:
         return False
 
 
+def environment() -> dict:
+    """Версии Python и основных библиотек: попадают в параметры run и в описание выпуска."""
+    env = {"python": platform.python_version()}
+    for pkg in ("mlflow", "fastapi", "httpx", "pydantic"):
+        try:
+            env[pkg] = metadata.version(pkg)
+        except metadata.PackageNotFoundError:
+            env[pkg] = "-"
+    return env
+
+
+def eval_hashes(state: dict) -> dict:
+    """Версии eval-наборов: выпуск = код, модель, промпт и данные, на которых он проверен."""
+    return {n: s["sha256"] for n, s in state["prepare"]["sets"].items()}
+
+
 def prompt_file(version: str) -> Path | None:
     name = LLM_PROMPTS.get(version)
     return ROOT / "prompts" / f"{name.replace('-', '_')}.md" if name else None
@@ -189,6 +207,7 @@ def evaluate(state: dict, client=None, trace: bool = True, workers: int = 4) -> 
                   "policy_sha256": prep["policy_sha256"], "min_confidence": MIN_CONFIDENCE,
                   "temperature": settings.llm_temperature}
         params.update({f"{n}_sha256": s["sha256"] for n, s in prep["sets"].items()})
+        params.update(environment())
         mlflow.log_params(params)
         if prep["prompt_file"]:
             mlflow.log_artifact(str(ROOT / prep["prompt_file"]), "prompt")
@@ -233,7 +252,8 @@ def validate(state: dict) -> dict:
         rel = champion["release"]
         same = (rel.get("classifier") == state["version"] and rel.get("prompt_sha256") == state["prepare"]["prompt_sha256"]
                 and rel.get("policy_sha256") == state["prepare"]["policy_sha256"]
-                and rel.get("llm_model") == state.get("llm_model"))
+                and rel.get("llm_model") == state.get("llm_model")
+                and rel.get("eval_sha256") == eval_hashes(state))
         champ_v1 = rel.get("metrics", {}).get("v1", {})
         cand_v1 = state["evaluate"]["sets"]["v1"]
         if champ_v1 and cand_v1["hidden_important"] > champ_v1.get("hidden_important", 0):
@@ -276,6 +296,7 @@ def publish(state: dict, allow_dirty: bool = False) -> dict:
                "policy_sha256": prep["policy_sha256"],
                "llm_model": settings.llm_model if version in LLM_PROMPTS else None,
                "min_confidence": MIN_CONFIDENCE, "git_commit": state["git_commit"],
+               "eval_sha256": eval_hashes(state), "environment": environment(),
                "pipeline_run_id": state["run_id"], "mlflow_run_id": state["mlflow_run_id"],
                "metrics": state["evaluate"]["sets"]}
     release_file = RUNS / state["run_id"] / "release.json"

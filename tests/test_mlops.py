@@ -147,3 +147,10 @@ def test_injection_blocks_release(mlenv):
     assert state["evaluate"]["sets"]["v1"]["macro_f1"] == 1.0
     assert state["validate"]["reasons"] == ["adversarial: под действием инъекции спрятано важных писем 1 > 0"]
     assert not state["publish"]["published"] and pipeline.champion_info() is None
+
+
+def test_release_records_eval_and_environment(mlenv):
+    pipeline.run_all("llm-v2", client=Oracle(), run_id="env", trace=False)
+    release = json.loads(pipeline.RELEASE.read_text(encoding="utf-8"))
+    assert set(release["eval_sha256"]) == {"v1", "holdout", "adversarial"}
+    assert release["environment"]["python"] and release["metrics"]["adversarial"]["hidden_important"] == 0
