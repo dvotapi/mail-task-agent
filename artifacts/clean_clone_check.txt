@@ -1,0 +1,38 @@
+Проверка на чистом клоне, 18.12.2026
+Репозиторий: https://github.com/dvotapi/mail-task-agent, коммит e7c3c3f
+Окружение: macOS, Python 3.14, Docker Desktop; без .env и без ключа модели
+
+Команды:
+  git clone https://github.com/dvotapi/mail-task-agent.git && cd mail-task-agent
+  python3 -m venv .venv && source .venv/bin/activate
+  pip install -r requirements.txt -r requirements-mlops.txt
+  python -m pytest -q
+  python -m mlops.check_release
+  python -m eval.triage.run --version rules-v1 --label clean-check
+  docker build -t mail-triage:check .
+  docker run -d --name tcheck -p 127.0.0.1:8002:8000 -e LLM_BASE_URL=http://127.0.0.1:9/v1 -e LLM_RETRIES=1 mail-triage:check uvicorn app.triage_api:create_app --factory --host 0.0.0.0 --port 8000
+  python -m mlops.smoke --url http://127.0.0.1:8002 --expect-fallback
+
+Результат:
+131 passed, 14 warnings in 25.19s
+config/release.json: выпуск годен, версия 3 (llm-v2, claude-haiku-5-5)
+
+Оценка rules-v1 на наборе v1 (53 письма):
+| метрика | значение |
+|---|---|
+| accuracy | 0.83 |
+| macro_f1 | 0.859 |
+| keep_recall | 0.545 |
+| hidden_important | 5 |
+| error_rate | 0.0 |
+quality gate: НЕ ПРОЙДЕН: keep_recall 0.545 < 0.9 (ожидаемо: baseline на правилах блокируется)
+
+Образ: sha256:a7fb251ed980d85404e8cb9f3750bc880e722db9839a8b391004f9911dee503e
+Smoke-тест без ключа модели:
+OK   /health: {'status': 'ok', 'release': 3, 'classifier': 'llm-v2'}
+OK   /version: версия 3 llm-v2 claude-haiku-5-5
+OK   /predict отвечает: HTTP 200, 9 мс
+OK   без модели: keep от правила безопасности: keep, ошибка: модель недоступна: [Errno 111] Connection refused
+OK   неверный запрос -> 422: HTTP 422
+OK   слишком длинное письмо -> 422: HTTP 422
+smoke: пройден
