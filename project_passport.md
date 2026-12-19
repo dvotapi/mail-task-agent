@@ -6,7 +6,7 @@
 |---|---|
 | Автор | Ипатов Денис Юрьевич, МНАД 25-27 |
 | Репозиторий | https://github.com/dvotapi/mail-task-agent |
-| Версия для сдачи | тег `lifecycle-v1.0`, коммит [`git rev-parse --short lifecycle-v1.0`] |
+| Версия для сдачи | тег `lifecycle-v1.0`; код и документы - коммит `1482f9d` |
 | Вариант | Б: внешняя модель через OpenAI-совместимый API OpenCode |
 | Модель в работе | `claude-haiku-5-5`, выпуск 3 в реестре MLflow |
 
